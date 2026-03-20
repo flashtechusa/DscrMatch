@@ -25,8 +25,9 @@
 <script type="text/babel">
 const {useState, useEffect, useCallback} = React;
 
-// ─── GOOGLE SHEETS CSV URL ────────────────────────────────────────────────────
-const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ1eTPNnjX6NP-E4a-Ht2qLVKg7LX3yOytLRZ2Dp5gBB7u1-iqDvAn63ao27eycaA/pub?gid=1629393969&single=true&output=csv";
+// ─── GOOGLE SHEETS CSV URLs ───────────────────────────────────────────────────
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSkUtbh8K_aoKKi3oRgrXUV5qeUBZjQwBTPgkLzyY8s1HxZZtrrTPnSUae5OzDGyMDKm5QsVsFkxded/pub?gid=1629393969&single=true&output=csv";
+const CLIENTS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSkUtbh8K_aoKKi3oRgrXUV5qeUBZjQwBTPgkLzyY8s1HxZZtrrTPnSUae5OzDGyMDKm5QsVsFkxded/pub?gid=875081464&single=true&output=csv";
 
 // ─── FALLBACK DATA ────────────────────────────────────────────────────────────
 const FALLBACK = [
@@ -103,6 +104,41 @@ function csvToLender(row,id){
     rate_buydown:num(["rate w/","1pt buydown","buydown"]),
     points_to_par:num(["points to par"]),
     rate_updated:g(["rate last updated","rate updated"])||null,
+  };
+}
+
+// Maps a client sheet row → intake form fields
+function csvToClient(row) {
+  const g = keys => { for(const k of keys){ const m=Object.keys(row).find(h=>h.toLowerCase().includes(k)); if(m&&row[m]!=="") return row[m]; } return ""; };
+  const num = keys => { const v=g(keys); return v ? v : ""; };
+  const bool = keys => { const v=g(keys); return ["y","yes","true","1"].includes((v||"").toLowerCase()); };
+  return {
+    borrower_name:        g(["client name","borrower name","name"]),
+    fico_score:           num(["fico"]),
+    vesting_type:         (g(["vesting type","vesting"])||"individual").toLowerCase(),
+    foreign_national:     bool(["foreign national"]),
+    entity_vesting_required: bool(["entity vesting"]),
+    transaction_type:     (g(["transaction type","transaction"])||"purchase").toLowerCase().replace(/\s+/g,"_"),
+    purchase_price:       num(["purchase price"]),
+    down_payment:         num(["down payment"]),
+    requested_loan_amount: num(["loan amount"]),
+    monthly_rent:         num(["monthly rent","rent"]),
+    annual_taxes:         num(["annual taxes","taxes"]),
+    annual_insurance:     num(["annual insurance","insurance"]),
+    state:                g(["state"]),
+    property_type:        (g(["property type"])||"sfr").toLowerCase().replace(/\s+/g,"_").replace(/\//g,"_"),
+    occupancy_type:       (g(["occupancy"])||"investor").toLowerCase().replace(/\s+/g,"_"),
+    short_term_rental:    bool(["short term rental","str"]),
+    interest_only_requested: bool(["interest only"]),
+    appraised_value:      num(["appraised value","appraisal"]),
+    prepay_preference:    (g(["prepay preference","prepay"])||"does_not_matter").toLowerCase().replace(/\s+/g,"_"),
+    notes:                g(["notes"]),
+    // keep these blank — not in client sheet
+    monthly_income: "",
+    monthly_debts: "",
+    liquidity_available: "",
+    reserves_available: "",
+    dscr: "",
   };
 }
 
@@ -213,7 +249,7 @@ function RateBadge({l}){
 }
 
 // ─── INTAKE PAGE ──────────────────────────────────────────────────────────────
-function IntakePage({inp,set,onRun}){
+function IntakePage({inp,set,onRun,clients,clientsLoading,onRefreshClients}){
   const d=derived(inp);
   const ch=(k,v)=>set(p=>({...p,[k]:v}));
   const lf=(k,raw)=>{
@@ -230,7 +266,32 @@ function IntakePage({inp,set,onRun}){
   const nc=(k)=>(e)=>ch(k,e.target.value===""?"":parseFloat(e.target.value));
   const downDisplay=inp.purchase_price&&inp.requested_loan_amount?`$${(parseFloat(inp.purchase_price)-parseFloat(inp.requested_loan_amount)).toLocaleString(undefined,{maximumFractionDigits:0})}`:inp.down_payment?`$${parseFloat(inp.down_payment).toLocaleString(undefined,{maximumFractionDigits:0})}`:"—";
 
+  const loadClient = (name) => {
+    if(!name) return;
+    const client = clients.find(c=>c.borrower_name===name);
+    if(!client) return;
+    set(p=>({...p,...client}));
+  };
+
   return React.createElement("div",{style:{padding:"24px",maxWidth:1200,margin:"0 auto"}},
+    // ── Client loader bar ──────────────────────────────────────────────────
+    React.createElement("div",{style:{background:C.surf,border:`1px solid ${C.bord}`,borderRadius:6,padding:"12px 16px",marginBottom:14,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}},
+      React.createElement("span",{style:{fontSize:10,letterSpacing:"0.12em",textTransform:"uppercase",color:C.muted,whiteSpace:"nowrap"}},"Load Client"),
+      React.createElement("select",{
+        style:{flex:1,minWidth:200,background:C.surf2,border:`1px solid ${C.acc}`,borderRadius:4,padding:"7px 10px",color:C.txt,fontSize:13,fontFamily:"inherit",outline:"none"},
+        defaultValue:"",
+        onChange:e=>loadClient(e.target.value)
+      },
+        React.createElement("option",{value:"",disabled:true},clientsLoading?"Loading clients...":clients.length===0?"No clients found — add rows to Clients sheet":`Select a client (${clients.length} loaded)...`),
+        clients.map((c,i)=>React.createElement("option",{key:i,value:c.borrower_name},c.borrower_name))),
+      React.createElement("button",{
+        style:{background:"transparent",color:C.muted,border:`1px solid ${C.bord}`,borderRadius:4,padding:"7px 12px",fontSize:10,fontFamily:"inherit",cursor:"pointer",whiteSpace:"nowrap",letterSpacing:"0.08em",textTransform:"uppercase"},
+        onClick:onRefreshClients
+      },clientsLoading?"↻ Loading...":"↻ Refresh"),
+      React.createElement("button",{
+        style:{background:"transparent",color:C.muted,border:`1px solid ${C.bord}`,borderRadius:4,padding:"7px 12px",fontSize:10,fontFamily:"inherit",cursor:"pointer",whiteSpace:"nowrap",letterSpacing:"0.08em",textTransform:"uppercase"},
+        onClick:()=>set(DEFAULT)
+      },"✕ Clear Form")),
     React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}},
       React.createElement("div",null,
         React.createElement("div",{style:{fontSize:18,fontWeight:700,letterSpacing:"0.04em"}},"• Borrower / Deal Intake"),
@@ -442,6 +503,8 @@ function App(){
   const[src,setSrc]=useState("fallback");
   const[fetchedAt,setFetchedAt]=useState(null);
   const[loading,setLoading]=useState(false);
+  const[clients,setClients]=useState([]);
+  const[clientsLoading,setClientsLoading]=useState(false);
 
   const fetchSheet=useCallback(async()=>{
     setLoading(true);
@@ -457,7 +520,23 @@ function App(){
     finally{setLoading(false);}
   },[]);
 
-  useEffect(()=>{fetchSheet();},[]);
+  const fetchClients=useCallback(async()=>{
+    setClientsLoading(true);
+    try{
+      const r=await fetch(CLIENTS_URL);
+      if(!r.ok)throw new Error(`HTTP ${r.status}`);
+      const txt=await r.text();
+      const rows=parseCSV(txt);
+      const parsed=rows.filter(r=>{
+        const name=r["client name"]||r["name"]||"";
+        return name.trim()!=="";
+      }).map(csvToClient);
+      setClients(parsed);
+    }catch(e){setClients([]);}
+    finally{setClientsLoading(false);}
+  },[]);
+
+  useEffect(()=>{fetchSheet();fetchClients();},[]);
 
   const run=()=>{
     const d=derived(inp);
@@ -480,7 +559,7 @@ function App(){
         nb("results",results?`Results (${results.filter(r=>r.match.status==="match").length} matched)`:"Results"),
         nb("compare","Compare"),
         nb("admin","Lender Matrix"))),
-    page==="intake"&&React.createElement(IntakePage,{inp,set:setInp,onRun:run}),
+    page==="intake"&&React.createElement(IntakePage,{inp,set:setInp,onRun:run,clients,clientsLoading,onRefreshClients:fetchClients}),
     page==="results"&&results&&React.createElement(ResultsPage,{results,onCompare:(sel)=>{setCs(sel);setPage("compare");},dataSource:src}),
     page==="results"&&!results&&React.createElement("div",{style:{padding:24,textAlign:"center",paddingTop:60,color:C.muted}},
       React.createElement("div",{style:{fontSize:14,marginBottom:12}},"No results yet."),
