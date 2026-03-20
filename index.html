@@ -9,262 +9,301 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #0a0d14; color: #e2e8f0; font-family: 'IBM Plex Mono', 'Courier New', monospace; font-size: 13px; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: #111520; }
-  ::-webkit-scrollbar-thumb { background: #1e2a40; border-radius: 3px; }
-  input[type=number]::-webkit-inner-spin-button { opacity: 0.5; }
-  select option { background: #161c2d; }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0a0d14;color:#e2e8f0;font-family:'IBM Plex Mono','Courier New',monospace;font-size:13px}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:#111520}
+  ::-webkit-scrollbar-thumb{background:#1e2a40;border-radius:3px}
+  input[type=number]::-webkit-inner-spin-button{opacity:.5}
+  select option{background:#161c2d}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .pulse{animation:pulse 1.5s ease-in-out infinite}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script type="text/babel">
-const { useState, useCallback } = React;
+const {useState, useEffect, useCallback} = React;
 
-// ─── LENDER DATA ─────────────────────────────────────────────────────────────
-const RAW_LENDERS = [
-  { lender:"CV3 Financial", program:"Rental 30-Year Fixed (DSCR)", min_fico:660, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:80, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Townhome", occupancy:"Investor", str_allowed:"Y", foreign_national:"N", io_available:"N", max_dti:null, prepay_structure:null, prepay_months:null, states:"All 50", llc_allowed:"Y", notes:"No DTI/W-2s/paystubs. No seasoning on recent rehab. Portfolio loans up to 10 props on one loan. Vacant properties OK. Buydown options for no prepay penalty. Rates as low as 6.25%." },
-  { lender:"CV3 Financial", program:"Rental Portfolio (DSCR – Multiple Properties)", min_fico:660, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:80, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Townhome", occupancy:"Investor", str_allowed:"Y", foreign_national:"N", io_available:"N", max_dti:null, prepay_structure:null, prepay_months:null, states:"All 50", llc_allowed:"Y", notes:"Up to 10 properties on a single loan. Same DSCR/FICO requirements as standard rental. Investment properties ONLY." },
-  { lender:"ResiCentral", program:"DSCR Rental 30-Year", min_fico:640, min_dscr:1.0, max_ltv_purchase:75, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"N", io_available:"N", max_dti:null, prepay_structure:"Declining", prepay_months:24, states:"All 50", llc_allowed:"Y", notes:"No seasoning requirements on recently renovated properties. Appraised value used for loan amount. No DTI/W-2s required. Verify exact details." },
-  { lender:"Sharp Advantage", program:"DSCR Matrix (Updated 2/24/2026)", min_fico:680, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:100000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"Y", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Non-QM specialist. See Sharp-Advantage-DSCR-Matrix-2.24.26.pdf for exact tiers. Full Alt Doc matrix also available. Contact: Staci Johnson." },
-  { lender:"GIANT Lending / GIANT TPO", program:"DSCR Non-QM", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"Y", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"See GL DSCR Matrix for current guidelines. Also has Non-QM Matrix and FHA DPA product. Contact: Elaine Brown. Verify guidelines in portal." },
-  { lender:"Mega Capital (MGenius)", program:"DSCR 30-Year", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"N", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Non-warrantable condos allowed. Multiple ADUs. Portfolio loans. Login to MGenius portal to confirm exact pricing tiers." },
-  { lender:"LoanDepot (Tracy O'Brien)", program:"DSCR – Non-QM Rental", min_fico:680, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:150000, max_loan:5000000, property_types:"SFR; 2-4 Unit; Condo; Townhome", occupancy:"Investor", str_allowed:"Y", foreign_national:"Y", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Strictly Non-QM lender. Also offers No Income, ITIN, Foreign National, Alt Doc. Jumbo up to $5M." },
-  { lender:"Kiavi Resources", program:"Rental DSCR 30-Year", min_fico:660, min_dscr:0.8, max_ltv_purchase:75, max_ltv_cashout:70, min_loan:75000, max_loan:2000000, property_types:"SFR; 2-4 Unit", occupancy:"Investor", str_allowed:"N", foreign_national:"N", io_available:"N", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Min DSCR 0.8 (lower than most). No income verification on most deals. Fee: $1,999 servicing + 3rd party appraisal. Confirm current pricing in portal." },
-  { lender:"Arc Home Wholesale", program:"DSCR (Top Product)", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"Y", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"DSCR is Arc Home's #1 product. 1-day UW turn times. Removes LLPAs on investment properties. Full guidelines at archome.com – no password required." },
-  { lender:"NexBank", program:"Mortgage Connect Non-QM (includes DSCR)", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:2500000, property_types:"SFR; 2-4 Unit; Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"N", io_available:"N", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Also has Full Doc Portfolio product. Contact: Brandi Horton (18 years at NexBank)." },
-  { lender:"Deephaven Mortgage", program:"DSCR Rental", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:100000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"Y", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"All matrices and guidelines publicly on deephavenmortgage.com – no login required. Full Non-QM portfolio." },
-  { lender:"LoanStream Wholesale", program:"DSCR (Prime + Non-QM)", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"Y", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"All matrices at loanstreamwholesale.com/programs/ – check frequently as they update often." },
-  { lender:"PremierEdge TPO", program:"DSCR (Aggressive Pricing)", min_fico:620, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"N", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Known for very aggressive DSCR pricing. Also has Bridge and AIM Product. Contact: Greg Nolte (704) 672-0047." },
-  { lender:"Rockstar TPO", program:"DSCR Non-QM", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"Y", io_available:"Y", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Guidelines at rockstartpo.com – always check website, matrices update frequently. Contact: Cindy Barone." },
-  { lender:"STG Mortgage", program:"DSCR Rental", min_fico:640, min_dscr:1.0, max_ltv_purchase:80, max_ltv_cashout:75, min_loan:75000, max_loan:3000000, property_types:"SFR; 2-4 Unit; Condo", occupancy:"Investor", str_allowed:"Y", foreign_national:"N", io_available:"N", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Full programs in broker portal at stgmortgage.com/broker-portal-login/. Contact: Tom Duffy, Senior AE." },
-  { lender:"FNBA (First National Bank Alaska)", program:"DSCR – ITIN Eligible", min_fico:640, min_dscr:1.0, max_ltv_purchase:75, max_ltv_cashout:70, min_loan:75000, max_loan:2000000, property_types:"SFR; 2-4 Unit", occupancy:"Investor", str_allowed:"N", foreign_national:"N", io_available:"N", max_dti:null, prepay_structure:"Declining", prepay_months:36, states:"All 50", llc_allowed:"Y", notes:"Niche: ITIN borrowers. Both SSN and ITIN eligible. Verify exact DSCR guidelines with Kate Hulliberger." },
+// ─── GOOGLE SHEETS CSV URL ────────────────────────────────────────────────────
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ1eTPNnjX6NP-E4a-Ht2qLVKg7LX3yOytLRZ2Dp5gBB7u1-iqDvAn63ao27eycaA/pub?gid=1629393969&single=true&output=csv";
+
+// ─── FALLBACK DATA ────────────────────────────────────────────────────────────
+const FALLBACK = [
+  {lender:"CV3 Financial",program:"Rental 30-Year Fixed (DSCR)",min_fico:660,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:80,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Townhome",occupancy:"Investor",str_allowed:"Y",foreign_national:"N",io_available:"N",max_dti:null,prepay_structure:null,prepay_months:null,states:"All 50",llc_allowed:"Y",notes:"No DTI/W-2s. Portfolio loans up to 10 props. Buydown options for no prepay penalty.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"CV3 Financial",program:"Rental Portfolio (DSCR – Multiple Properties)",min_fico:660,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:80,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Townhome",occupancy:"Investor",str_allowed:"Y",foreign_national:"N",io_available:"N",max_dti:null,prepay_structure:null,prepay_months:null,states:"All 50",llc_allowed:"Y",notes:"Up to 10 properties on one loan. Investment properties ONLY.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"ResiCentral",program:"DSCR Rental 30-Year",min_fico:640,min_dscr:1.0,max_ltv_purchase:75,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"N",io_available:"N",max_dti:null,prepay_structure:"Declining",prepay_months:24,states:"All 50",llc_allowed:"Y",notes:"No seasoning on renovated properties. Verify exact details.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"Sharp Advantage",program:"DSCR Matrix (Updated 2/24/2026)",min_fico:680,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:100000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"Y",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Non-QM specialist. See matrix PDF for exact tiers. Contact: Staci Johnson.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"GIANT Lending / GIANT TPO",program:"DSCR Non-QM",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"Y",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Verify current guidelines in portal. Contact: Elaine Brown.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"Mega Capital (MGenius)",program:"DSCR 30-Year",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"N",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Non-warrantable condos. Portfolio loans. Confirm pricing in MGenius portal.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"LoanDepot (Tracy O'Brien)",program:"DSCR – Non-QM Rental",min_fico:680,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:150000,max_loan:5000000,property_types:"SFR; 2-4 Unit; Condo; Townhome",occupancy:"Investor",str_allowed:"Y",foreign_national:"Y",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Strictly Non-QM. ITIN, Foreign National, Alt Doc. Jumbo up to $5M.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"Kiavi Resources",program:"Rental DSCR 30-Year",min_fico:660,min_dscr:0.8,max_ltv_purchase:75,max_ltv_cashout:70,min_loan:75000,max_loan:2000000,property_types:"SFR; 2-4 Unit",occupancy:"Investor",str_allowed:"N",foreign_national:"N",io_available:"N",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Min DSCR 0.8 (lower than most). Fee: $1,999 servicing. Confirm pricing in portal.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"Arc Home Wholesale",program:"DSCR (Top Product)",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"Y",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"1-day UW turn times. Removes LLPAs on investment. Full guidelines at archome.com.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"NexBank",program:"Mortgage Connect Non-QM",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:2500000,property_types:"SFR; 2-4 Unit; Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"N",io_available:"N",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Also has Full Doc Portfolio. Contact: Brandi Horton.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"Deephaven Mortgage",program:"DSCR Rental",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:100000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"Y",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"All guidelines publicly at deephavenmortgage.com – no login required.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"LoanStream Wholesale",program:"DSCR (Prime + Non-QM)",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"Y",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Check loanstreamwholesale.com/programs/ frequently — matrices update often.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"PremierEdge TPO",program:"DSCR (Aggressive Pricing)",min_fico:620,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"N",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Known for aggressive DSCR pricing. Contact: Greg Nolte (704) 672-0047.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"Rockstar TPO",program:"DSCR Non-QM",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo; Non-warrantable Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"Y",io_available:"Y",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Always check rockstartpo.com — matrices update frequently.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"STG Mortgage",program:"DSCR Rental",min_fico:640,min_dscr:1.0,max_ltv_purchase:80,max_ltv_cashout:75,min_loan:75000,max_loan:3000000,property_types:"SFR; 2-4 Unit; Condo",occupancy:"Investor",str_allowed:"Y",foreign_national:"N",io_available:"N",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Full programs at stgmortgage.com/broker-portal-login/. Contact: Tom Duffy.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
+  {lender:"FNBA (First National Bank Alaska)",program:"DSCR – ITIN Eligible",min_fico:640,min_dscr:1.0,max_ltv_purchase:75,max_ltv_cashout:70,min_loan:75000,max_loan:2000000,property_types:"SFR; 2-4 Unit",occupancy:"Investor",str_allowed:"N",foreign_national:"N",io_available:"N",max_dti:null,prepay_structure:"Declining",prepay_months:36,states:"All 50",llc_allowed:"Y",notes:"Niche: ITIN borrowers. Verify exact DSCR guidelines with Kate Hulliberger.",base_rate:null,rate_buydown:null,points_to_par:null,rate_updated:null},
 ];
 
-// ─── NORMALIZATION ────────────────────────────────────────────────────────────
-const PROP_MAP = { sfr:["sfr","single family","single-family","1 unit"], "2_4_unit":["2-4 unit","2-4unit","2 to 4","2-4","multi"], condo:["condo","condominium","warrantable condo"], non_warrantable_condo:["non-warrantable condo","non warrantable condo","nw condo"], townhome:["townhome","townhouse","town home"], pud:["pud","planned unit"], mixed_use:["mixed use","mixed-use"] };
-function normProp(raw){ if(!raw) return []; const parts=raw.split(/[;,/]+/).map(s=>s.trim().toLowerCase()); const res=new Set(); for(const p of parts){ let hit=false; for(const[k,a] of Object.entries(PROP_MAP)){ if(a.some(x=>p.includes(x))){ res.add(k); hit=true; } } if(!hit&&p) res.add(p); } return [...res]; }
-function parseBool(v){ if(v==null) return null; return ["y","yes","true","allowed","1"].includes(String(v).toLowerCase()); }
-function parseStates(raw){ if(!raw) return {all:false,states:[]}; if(String(raw).toLowerCase().includes("all 50")||String(raw).toLowerCase()==="all") return {all:true,states:[]}; return {all:false,states:String(raw).split(/[;,]+/).map(s=>s.trim().toUpperCase()).filter(Boolean)}; }
-const STATE_MAP={"ALABAMA":"AL","ALASKA":"AK","ARIZONA":"AZ","ARKANSAS":"AR","CALIFORNIA":"CA","COLORADO":"CO","CONNECTICUT":"CT","DELAWARE":"DE","FLORIDA":"FL","GEORGIA":"GA","HAWAII":"HI","IDAHO":"ID","ILLINOIS":"IL","INDIANA":"IN","IOWA":"IA","KANSAS":"KS","KENTUCKY":"KY","LOUISIANA":"LA","MAINE":"ME","MARYLAND":"MD","MASSACHUSETTS":"MA","MICHIGAN":"MI","MINNESOTA":"MN","MISSISSIPPI":"MS","MISSOURI":"MO","MONTANA":"MT","NEBRASKA":"NE","NEVADA":"NV","NEW HAMPSHIRE":"NH","NEW JERSEY":"NJ","NEW MEXICO":"NM","NEW YORK":"NY","NORTH CAROLINA":"NC","NORTH DAKOTA":"ND","OHIO":"OH","OKLAHOMA":"OK","OREGON":"OR","PENNSYLVANIA":"PA","RHODE ISLAND":"RI","SOUTH CAROLINA":"SC","SOUTH DAKOTA":"SD","TENNESSEE":"TN","TEXAS":"TX","UTAH":"UT","VERMONT":"VT","VIRGINIA":"VA","WASHINGTON":"WA","WEST VIRGINIA":"WV","WISCONSIN":"WI","WYOMING":"WY"};
-function normState(raw){ if(!raw) return ""; const u=raw.trim().toUpperCase(); if(u.length===2) return u; return STATE_MAP[u]||u.substring(0,2); }
-
-const LENDERS = RAW_LENDERS.map((l,i)=>({id:i,...l,_pt:normProp(l.property_types),_str:parseBool(l.str_allowed),_fn:parseBool(l.foreign_national),_io:parseBool(l.io_available),_llc:parseBool(l.llc_allowed),_states:parseStates(l.states),_occ:l.occupancy?.toLowerCase().trim()}));
-
-// ─── RULES ENGINE ─────────────────────────────────────────────────────────────
-function runMatch(inp, l){
-  const fails=[]; const reviews=[];
-  if(inp.fico_score&&l.min_fico&&inp.fico_score<l.min_fico) fails.push({code:"fico_below_min",text:`Min FICO is ${l.min_fico}; borrower is ${inp.fico_score}`});
-  if(inp.dscr&&l.min_dscr&&inp.dscr<l.min_dscr) fails.push({code:"dscr_below_min",text:`Min DSCR is ${l.min_dscr}; deal is ${inp.dscr}`});
-  else if(!inp.dscr&&l.min_dscr) reviews.push({code:"dscr_missing",text:"DSCR not provided — verify manually"});
-  const ltv=inp.ltv_percent||(inp.requested_loan_amount&&inp.purchase_price?(inp.requested_loan_amount/inp.purchase_price)*100:null);
-  if(ltv){
-    if(inp.transaction_type==="purchase"&&l.max_ltv_purchase&&ltv>l.max_ltv_purchase) fails.push({code:"purchase_ltv_too_high",text:`Max purchase LTV is ${l.max_ltv_purchase}%; requested is ${ltv.toFixed(1)}%`});
-    if(inp.transaction_type==="cash_out_refi"&&l.max_ltv_cashout&&ltv>l.max_ltv_cashout) fails.push({code:"cashout_ltv_too_high",text:`Max cash-out refi LTV is ${l.max_ltv_cashout}%; requested is ${ltv.toFixed(1)}%`});
+// ─── CSV PARSER ───────────────────────────────────────────────────────────────
+function parseCSV(text){
+  const lines=text.trim().split(/\r?\n/);
+  if(lines.length<2)return[];
+  const parseRow=line=>{
+    const cells=[];let cur="";let inQ=false;
+    for(let i=0;i<line.length;i++){
+      const c=line[i];
+      if(c==='"'&&inQ&&line[i+1]==='"'){cur+='"';i++;}
+      else if(c==='"'){inQ=!inQ;}
+      else if(c===','&&!inQ){cells.push(cur.trim());cur="";}
+      else{cur+=c;}
+    }
+    cells.push(cur.trim());return cells;
+  };
+  const headers=parseRow(lines[0]).map(h=>h.toLowerCase().trim());
+  const rows=[];
+  for(let i=1;i<lines.length;i++){
+    if(!lines[i].trim())continue;
+    const vals=parseRow(lines[i]);
+    const obj={};
+    headers.forEach((h,idx)=>{obj[h]=vals[idx]||"";});
+    rows.push(obj);
   }
-  if(inp.requested_loan_amount){
-    if(l.min_loan&&inp.requested_loan_amount<l.min_loan) fails.push({code:"loan_below_min",text:`Min loan is $${l.min_loan.toLocaleString()}; requested $${inp.requested_loan_amount.toLocaleString()}`});
-    if(l.max_loan&&inp.requested_loan_amount>l.max_loan) fails.push({code:"loan_above_max",text:`Max loan is $${l.max_loan.toLocaleString()}; requested $${inp.requested_loan_amount.toLocaleString()}`});
-  }
-  if(inp.property_type){ const normIn=normProp(inp.property_type); if(!normIn.some(pt=>l._pt.includes(pt))) fails.push({code:"property_type_not_allowed",text:`${inp.property_type} not in lender's allowed property types`}); }
-  if(inp.occupancy_type){ const ni=inp.occupancy_type.toLowerCase(); if(l._occ&&!l._occ.includes(ni)) fails.push({code:"occupancy_not_allowed",text:`Lender supports ${l.occupancy}; borrower needs ${inp.occupancy_type}`}); }
-  if(inp.short_term_rental&&!l._str) fails.push({code:"str_not_allowed",text:"Program does not allow short-term rentals"});
-  if(inp.foreign_national&&!l._fn) fails.push({code:"fn_not_allowed",text:"Program does not allow foreign national borrowers"});
-  if(inp.interest_only_requested&&!l._io) fails.push({code:"io_not_available",text:"Interest-only not available on this program"});
-  if(inp.entity_vesting_required&&!l._llc) fails.push({code:"llc_not_allowed",text:"Program does not allow LLC/entity vesting"});
-  if(inp.state){ const bs=normState(inp.state); if(!l._states.all&&!l._states.states.includes(bs)) fails.push({code:"state_not_allowed",text:`Program does not lend in ${inp.state}`}); }
-  const notesL=(l.notes||"").toLowerCase();
-  if(["exception","overlay","verify","confirm","check","contact","may vary","varies","unclear"].some(w=>notesL.includes(w))) reviews.push({code:"review_notes",text:"Lender notes contain items requiring manual review"});
-  if(fails.length>0) return {status:"no_match",fails,reviews};
-  if(reviews.length>0) return {status:"needs_review",fails:[],reviews};
-  return {status:"match",fails:[],reviews:[]};
+  return rows;
 }
 
-// ─── SCORING ENGINE ───────────────────────────────────────────────────────────
-function scoreMatch(inp, l, mr){
+function csvToLender(row,id){
+  const g=keys=>{for(const k of keys){const m=Object.keys(row).find(h=>h.includes(k));if(m&&row[m]!=="")return row[m];}return null;};
+  const num=keys=>{const v=g(keys);return v?parseFloat(v)||null:null;};
+  return{
+    id,
+    lender:g(["lender name","lender"])||"",
+    program:g(["program name","program"])||"",
+    min_fico:num(["min fico","fico"]),
+    min_dscr:num(["min dscr","dscr"]),
+    max_ltv_purchase:num(["max ltv (purchase)","ltv (purchase)","ltv purchase"]),
+    max_ltv_cashout:num(["max ltv (cash","ltv (cash","ltv cash"]),
+    min_loan:num(["min loan","minimum loan"]),
+    max_loan:num(["max loan","maximum loan"]),
+    property_types:g(["property types","property type"])||"",
+    occupancy:g(["occupancy"])||"",
+    str_allowed:g(["short term rental","str"])||"",
+    foreign_national:g(["foreign national"])||"",
+    io_available:g(["interest only"])||"",
+    max_dti:num(["max dti","dti"]),
+    prepay_structure:g(["prepay structure"])||null,
+    prepay_months:num(["prepay window","prepay months"]),
+    states:g(["states where","states"])||"All 50",
+    llc_allowed:g(["llc vesting","llc"])||"",
+    notes:g(["notes"])||"",
+    base_rate:num(["base rate (30"]),
+    rate_buydown:num(["rate w/","1pt buydown","buydown"]),
+    points_to_par:num(["points to par"]),
+    rate_updated:g(["rate last updated","rate updated"])||null,
+  };
+}
+
+// ─── NORMALIZATION ────────────────────────────────────────────────────────────
+const PROP_MAP={sfr:["sfr","single family","single-family","1 unit"],"2_4_unit":["2-4 unit","2-4unit","2 to 4","2-4","multi"],condo:["condo","condominium","warrantable condo"],non_warrantable_condo:["non-warrantable condo","non warrantable condo","nw condo"],townhome:["townhome","townhouse","town home"],pud:["pud","planned unit"],mixed_use:["mixed use","mixed-use"]};
+function normProp(raw){if(!raw)return[];const parts=raw.split(/[;,/]+/).map(s=>s.trim().toLowerCase());const res=new Set();for(const p of parts){let hit=false;for(const[k,a]of Object.entries(PROP_MAP)){if(a.some(x=>p.includes(x))){res.add(k);hit=true;}}if(!hit&&p)res.add(p);}return[...res];}
+function parseBool(v){if(v==null||v==="")return null;return["y","yes","true","allowed","1"].includes(String(v).toLowerCase());}
+function parseStates(raw){if(!raw)return{all:false,states:[]};if(String(raw).toLowerCase().includes("all 50")||String(raw).toLowerCase()==="all")return{all:true,states:[]};return{all:false,states:String(raw).split(/[;,]+/).map(s=>s.trim().toUpperCase()).filter(Boolean)};}
+const STATE_MAP={"ALABAMA":"AL","ALASKA":"AK","ARIZONA":"AZ","ARKANSAS":"AR","CALIFORNIA":"CA","COLORADO":"CO","CONNECTICUT":"CT","DELAWARE":"DE","FLORIDA":"FL","GEORGIA":"GA","HAWAII":"HI","IDAHO":"ID","ILLINOIS":"IL","INDIANA":"IN","IOWA":"IA","KANSAS":"KS","KENTUCKY":"KY","LOUISIANA":"LA","MAINE":"ME","MARYLAND":"MD","MASSACHUSETTS":"MA","MICHIGAN":"MI","MINNESOTA":"MN","MISSISSIPPI":"MS","MISSOURI":"MO","MONTANA":"MT","NEBRASKA":"NE","NEVADA":"NV","NEW HAMPSHIRE":"NH","NEW JERSEY":"NJ","NEW MEXICO":"NM","NEW YORK":"NY","NORTH CAROLINA":"NC","NORTH DAKOTA":"ND","OHIO":"OH","OKLAHOMA":"OK","OREGON":"OR","PENNSYLVANIA":"PA","RHODE ISLAND":"RI","SOUTH CAROLINA":"SC","SOUTH DAKOTA":"SD","TENNESSEE":"TN","TEXAS":"TX","UTAH":"UT","VERMONT":"VT","VIRGINIA":"VA","WASHINGTON":"WA","WEST VIRGINIA":"WV","WISCONSIN":"WI","WYOMING":"WY"};
+function normState(raw){if(!raw)return"";const u=raw.trim().toUpperCase();if(u.length===2)return u;return STATE_MAP[u]||u.substring(0,2);}
+function normLender(l){return{...l,_pt:normProp(l.property_types),_str:parseBool(l.str_allowed),_fn:parseBool(l.foreign_national),_io:parseBool(l.io_available),_llc:parseBool(l.llc_allowed),_states:parseStates(l.states),_occ:(l.occupancy||"").toLowerCase().trim()};}
+
+// ─── RATE HELPERS ─────────────────────────────────────────────────────────────
+function isStale(d){if(!d)return null;try{return(Date.now()-new Date(d).getTime())/(864e5)>7;}catch{return null;}}
+function fmtRate(r){if(!r&&r!==0)return null;return parseFloat(r).toFixed(3).replace(/0+$/,"").replace(/\.$/,"")+"%";}
+
+// ─── RULES ENGINE ─────────────────────────────────────────────────────────────
+function runMatch(inp,l){
+  const fails=[];const reviews=[];
+  if(inp.fico_score&&l.min_fico&&inp.fico_score<l.min_fico)fails.push({code:"fico_below_min",text:`Min FICO is ${l.min_fico}; borrower is ${inp.fico_score}`});
+  if(inp.dscr&&l.min_dscr&&inp.dscr<l.min_dscr)fails.push({code:"dscr_below_min",text:`Min DSCR is ${l.min_dscr}; deal is ${inp.dscr}`});
+  else if(!inp.dscr&&l.min_dscr)reviews.push({code:"dscr_missing",text:"DSCR not provided — verify manually"});
   const ltv=inp.ltv_percent||(inp.requested_loan_amount&&inp.purchase_price?(inp.requested_loan_amount/inp.purchase_price)*100:null);
-  let fs=5; if(inp.fico_score&&l.min_fico){ const m=inp.fico_score-l.min_fico; fs=m>=80?10:m>=60?9:m>=40?8:m>=20?6:m>=10?4:2; }
-  let ds=5; if(inp.dscr&&l.min_dscr){ const m=inp.dscr-l.min_dscr; ds=m>=0.75?10:m>=0.50?8:m>=0.25?6:m>=0.10?4:2; }
-  let ls=5; if(ltv){ const mx=inp.transaction_type==="cash_out_refi"?l.max_ltv_cashout:l.max_ltv_purchase; if(mx){ const m=mx-ltv; ls=m>=15?10:m>=10?8:m>=5?6:m>=2?4:2; } }
-  let lns=5; if(inp.requested_loan_amount&&l.min_loan&&l.max_loan){ const mid=(l.min_loan+l.max_loan)/2; const d=Math.abs(inp.requested_loan_amount-mid)/(l.max_loan-l.min_loan); lns=d<=0.25?10:d<=0.35?8:d<=0.45?6:4; }
+  if(ltv){
+    if(inp.transaction_type==="purchase"&&l.max_ltv_purchase&&ltv>l.max_ltv_purchase)fails.push({code:"purchase_ltv_too_high",text:`Max purchase LTV is ${l.max_ltv_purchase}%; requested is ${ltv.toFixed(1)}%`});
+    if(inp.transaction_type==="cash_out_refi"&&l.max_ltv_cashout&&ltv>l.max_ltv_cashout)fails.push({code:"cashout_ltv_too_high",text:`Max cash-out refi LTV is ${l.max_ltv_cashout}%; requested is ${ltv.toFixed(1)}%`});
+  }
+  if(inp.requested_loan_amount){
+    if(l.min_loan&&inp.requested_loan_amount<l.min_loan)fails.push({code:"loan_below_min",text:`Min loan is $${l.min_loan.toLocaleString()}; requested $${inp.requested_loan_amount.toLocaleString()}`});
+    if(l.max_loan&&inp.requested_loan_amount>l.max_loan)fails.push({code:"loan_above_max",text:`Max loan is $${l.max_loan.toLocaleString()}; requested $${inp.requested_loan_amount.toLocaleString()}`});
+  }
+  if(inp.property_type){const ni=normProp(inp.property_type);if(!ni.some(pt=>l._pt.includes(pt)))fails.push({code:"property_type_not_allowed",text:`${inp.property_type} not in lender's allowed property types`});}
+  if(inp.occupancy_type){const ni=inp.occupancy_type.toLowerCase();if(l._occ&&!l._occ.includes(ni))fails.push({code:"occupancy_not_allowed",text:`Lender supports ${l.occupancy}; borrower needs ${inp.occupancy_type}`});}
+  if(inp.short_term_rental&&!l._str)fails.push({code:"str_not_allowed",text:"Program does not allow short-term rentals"});
+  if(inp.foreign_national&&!l._fn)fails.push({code:"fn_not_allowed",text:"Program does not allow foreign national borrowers"});
+  if(inp.interest_only_requested&&!l._io)fails.push({code:"io_not_available",text:"Interest-only not available on this program"});
+  if(inp.entity_vesting_required&&!l._llc)fails.push({code:"llc_not_allowed",text:"Program does not allow LLC/entity vesting"});
+  if(inp.state){const bs=normState(inp.state);if(!l._states.all&&!l._states.states.includes(bs))fails.push({code:"state_not_allowed",text:`Program does not lend in ${inp.state}`});}
+  const notesL=(l.notes||"").toLowerCase();
+  if(["exception","overlay","verify","confirm","check","contact","may vary","varies","unclear"].some(w=>notesL.includes(w)))reviews.push({code:"review_notes",text:"Lender notes contain items requiring manual review"});
+  if(fails.length>0)return{status:"no_match",fails,reviews};
+  if(reviews.length>0)return{status:"needs_review",fails:[],reviews};
+  return{status:"match",fails:[],reviews:[]};
+}
+
+// ─── SCORING ─────────────────────────────────────────────────────────────────
+function scoreMatch(inp,l,mr){
+  const ltv=inp.ltv_percent||(inp.requested_loan_amount&&inp.purchase_price?(inp.requested_loan_amount/inp.purchase_price)*100:null);
+  let fs=5;if(inp.fico_score&&l.min_fico){const m=inp.fico_score-l.min_fico;fs=m>=80?10:m>=60?9:m>=40?8:m>=20?6:m>=10?4:2;}
+  let ds=5;if(inp.dscr&&l.min_dscr){const m=inp.dscr-l.min_dscr;ds=m>=0.75?10:m>=0.50?8:m>=0.25?6:m>=0.10?4:2;}
+  let ls=5;if(ltv){const mx=inp.transaction_type==="cash_out_refi"?l.max_ltv_cashout:l.max_ltv_purchase;if(mx){const m=mx-ltv;ls=m>=15?10:m>=10?8:m>=5?6:m>=2?4:2;}}
+  let lns=5;if(inp.requested_loan_amount&&l.min_loan&&l.max_loan){const mid=(l.min_loan+l.max_loan)/2;const d=Math.abs(inp.requested_loan_amount-mid)/(l.max_loan-l.min_loan);lns=d<=0.25?10:d<=0.35?8:d<=0.45?6:4;}
   const elig=fs+ds+ls+lns;
-  const ptS=inp.property_type?5:3; const occS=inp.occupancy_type?5:3;
-  let fp=0,fd=0; [[inp.short_term_rental,l._str],[inp.foreign_national,l._fn],[inp.interest_only_requested,l._io],[inp.entity_vesting_required,l._llc]].forEach(([req,sup])=>{ if(req){ fd+=2.5; if(sup) fp+=2.5; } });
-  const featAlign=fd>0?(fp/fd)*10:8; const stateS=l._states.all?5:3;
-  const feat=Math.min(25,ptS+occS+featAlign+stateS);
-  let fric=15; if(mr.reviews.length>0) fric-=3; if(mr.status==="needs_review") fric-=5; const missing=[l.min_fico,l.min_dscr,l.max_ltv_purchase,l.min_loan,l.max_loan].filter(v=>!v).length; fric-=Math.min(6,missing*2); fric=Math.max(0,fric);
-  let prepS=6; const pref=inp.prepay_preference; const mo=l.prepay_months||0; const hasP=l.prepay_structure&&l.prepay_structure.toLowerCase()!=="none";
-  if(pref==="none"){ prepS=!hasP?10:mo<=12?6:0; } else if(pref==="short"){ prepS=mo<=12?10:mo<=24?7:2; } else if(pref==="flexible"){ prepS=!hasP?10:mo<=12?8:4; } else { prepS=!hasP?8:6; }
-  let breadth=0; if(l._io) breadth+=2; if(l._llc) breadth+=2; if(l._str) breadth+=2; if(l._fn) breadth+=2; if(l._pt.length>=4) breadth+=2; breadth=Math.min(10,breadth);
+  const ptS=inp.property_type?5:3;const occS=inp.occupancy_type?5:3;
+  let fp=0,fd=0;[[inp.short_term_rental,l._str],[inp.foreign_national,l._fn],[inp.interest_only_requested,l._io],[inp.entity_vesting_required,l._llc]].forEach(([req,sup])=>{if(req){fd+=2.5;if(sup)fp+=2.5;}});
+  const fa=fd>0?(fp/fd)*10:8;const stateS=l._states.all?5:3;
+  const feat=Math.min(25,ptS+occS+fa+stateS);
+  let fric=15;if(mr.reviews.length>0)fric-=3;if(mr.status==="needs_review")fric-=5;const miss=[l.min_fico,l.min_dscr,l.max_ltv_purchase,l.min_loan,l.max_loan].filter(v=>!v).length;fric-=Math.min(6,miss*2);fric=Math.max(0,fric);
+  let prepS=6;const pref=inp.prepay_preference;const mo=l.prepay_months||0;const hasP=l.prepay_structure&&l.prepay_structure.toLowerCase()!=="none";
+  if(pref==="none"){prepS=!hasP?10:mo<=12?6:0;}else if(pref==="short"){prepS=mo<=12?10:mo<=24?7:2;}else if(pref==="flexible"){prepS=!hasP?10:mo<=12?8:4;}else{prepS=!hasP?8:6;}
+  let breadth=0;if(l._io)breadth+=2;if(l._llc)breadth+=2;if(l._str)breadth+=2;if(l._fn)breadth+=2;if(l._pt.length>=4)breadth+=2;breadth=Math.min(10,breadth);
   const flex=prepS+breadth;
-  let total=elig+feat+fric+flex; if(mr.status==="needs_review") total-=10; total=Math.max(0,Math.min(100,Math.round(total)));
-  let band="Weak match"; if(total>=90) band="Excellent fit"; else if(total>=80) band="Strong fit"; else if(total>=70) band="Good fit"; else if(total>=60) band="Borderline fit";
-  const pos=[]; const cau=[];
-  if(fs>=8) pos.push("strong FICO margin"); if(ds>=8) pos.push("strong DSCR headroom"); if(ls>=8) pos.push("comfortable LTV fit"); if(featAlign>=8) pos.push("requested features supported"); if(l._str&&inp.short_term_rental) pos.push("STR allowed"); if(l._llc&&inp.entity_vesting_required) pos.push("LLC vesting OK"); if(l._io&&inp.interest_only_requested) pos.push("IO available");
-  if(fs<=4) cau.push("FICO margin is thin"); if(ds<=4) cau.push("DSCR margin is thin"); if(ls<=4) cau.push("LTV near program limit"); if(prepS<=2) cau.push("prepay misaligned with preference"); if(fric<10) cau.push("manual review recommended");
+  let total=elig+feat+fric+flex;if(mr.status==="needs_review")total-=10;total=Math.max(0,Math.min(100,Math.round(total)));
+  let band="Weak match";if(total>=90)band="Excellent fit";else if(total>=80)band="Strong fit";else if(total>=70)band="Good fit";else if(total>=60)band="Borderline fit";
+  const pos=[];const cau=[];
+  if(fs>=8)pos.push("strong FICO margin");if(ds>=8)pos.push("strong DSCR headroom");if(ls>=8)pos.push("comfortable LTV fit");if(fa>=8)pos.push("requested features supported");if(l._str&&inp.short_term_rental)pos.push("STR allowed");if(l._llc&&inp.entity_vesting_required)pos.push("LLC vesting OK");if(l._io&&inp.interest_only_requested)pos.push("IO available");
+  if(fs<=4)cau.push("FICO margin is thin");if(ds<=4)cau.push("DSCR margin is thin");if(ls<=4)cau.push("LTV near program limit");if(prepS<=2)cau.push("prepay misaligned with preference");if(fric<10)cau.push("manual review recommended");
   const summary=pos.length?`${band} — ${pos.slice(0,3).join(", ")}.${cau.length?" Note: "+cau[0]+".":""}`:band+(cau.length?" — "+cau[0]:".");
-  return {total,elig,feat,fric,flex,band,summary,pos,cau};
+  return{total,elig,feat,fric,flex,band,summary,pos,cau};
 }
 
 // ─── DERIVED ──────────────────────────────────────────────────────────────────
 function derived(f){
   const out={...f};
-  const price=parseFloat(f.purchase_price)||0, loan=parseFloat(f.requested_loan_amount)||0;
-  const appr=parseFloat(f.appraised_value)||0, rent=parseFloat(f.monthly_rent)||0;
-  const taxes=parseFloat(f.annual_taxes)||0, ins=parseFloat(f.annual_insurance)||0;
-  const income=parseFloat(f.monthly_income)||0, debts=parseFloat(f.monthly_debts)||0;
+  const price=parseFloat(f.purchase_price)||0,loan=parseFloat(f.requested_loan_amount)||0;
+  const appr=parseFloat(f.appraised_value)||0,rent=parseFloat(f.monthly_rent)||0;
+  const taxes=parseFloat(f.annual_taxes)||0,ins=parseFloat(f.annual_insurance)||0;
+  const income=parseFloat(f.monthly_income)||0,debts=parseFloat(f.monthly_debts)||0;
   const base=appr||price;
-  if(loan&&base) out._ltv=((loan/base)*100).toFixed(1);
-  const r=0.07/12, n=360;
-  const pi=loan>0?loan*(r*Math.pow(1+r,n))/(Math.pow(1+r,n)-1):0;
+  if(loan&&base)out._ltv=((loan/base)*100).toFixed(1);
+  const r=0.07/12,n=360,pi=loan>0?loan*(r*Math.pow(1+r,n))/(Math.pow(1+r,n)-1):0;
   out._pitia=(pi+taxes/12+ins/12).toFixed(0);
-  if(out._pitia&&rent) out._dscr=(rent/parseFloat(out._pitia)).toFixed(2);
-  if(income&&debts&&pi) out._dti=(((debts+pi)/income)*100).toFixed(1);
+  if(out._pitia&&rent)out._dscr=(rent/parseFloat(out._pitia)).toFixed(2);
+  if(income&&debts&&pi)out._dti=(((debts+pi)/income)*100).toFixed(1);
   return out;
 }
 
-// ─── COLORS ───────────────────────────────────────────────────────────────────
+// ─── COLORS / PRIMITIVES ──────────────────────────────────────────────────────
 const C={bg:"#0a0d14",surf:"#111520",surf2:"#161c2d",bord:"#1e2a40",acc:"#2563eb",accL:"#3b82f6",accD:"#1e3a5f",grn:"#10b981",grnD:"#064e3b",red:"#ef4444",redD:"#450a0a",ora:"#f59e0b",oraD:"#451a03",txt:"#e2e8f0",muted:"#64748b",dim:"#94a3b8"};
+const DEFAULT={borrower_name:"",fico_score:"",monthly_income:"",monthly_debts:"",foreign_national:false,vesting_type:"individual",liquidity_available:"",reserves_available:"",transaction_type:"purchase",purchase_price:"",appraised_value:"",requested_loan_amount:"",down_payment:"",monthly_rent:"",annual_taxes:"",annual_insurance:"",dscr:"",property_type:"sfr",occupancy_type:"investor",short_term_rental:false,state:"LA",interest_only_requested:false,prepay_preference:"does_not_matter",entity_vesting_required:false};
+function SBar({score,max,color}){const p=Math.round((score/max)*100);return React.createElement("div",{style:{height:4,borderRadius:2,background:C.bord,overflow:"hidden"}},React.createElement("div",{style:{height:"100%",width:p+"%",background:color==="green"?C.grn:C.accL,borderRadius:2,transition:"width .4s"}}));}
+function Bdg({children,color}){const bg=color==="green"?C.grnD:color==="red"?C.redD:color==="orange"?C.oraD:C.accD;const fg=color==="green"?C.grn:color==="red"?C.red:color==="orange"?C.ora:C.accL;return React.createElement("span",{style:{display:"inline-block",padding:"2px 8px",borderRadius:3,fontSize:10,fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",background:bg,color:fg}},children);}
+function Fld({label,children}){return React.createElement("div",null,React.createElement("label",{style:{display:"block",fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase",color:C.muted,marginBottom:4}},label),children);}
+function Inp({value,onChange,type="text",placeholder=""}){return React.createElement("input",{style:{width:"100%",background:C.surf2,border:`1px solid ${C.bord}`,borderRadius:4,padding:"7px 10px",color:C.txt,fontSize:13,fontFamily:"inherit",outline:"none",boxSizing:"border-box"},type,placeholder,value,onChange});}
+function Sel({value,onChange,options}){return React.createElement("select",{style:{width:"100%",background:C.surf2,border:`1px solid ${C.bord}`,borderRadius:4,padding:"7px 10px",color:C.txt,fontSize:13,fontFamily:"inherit",outline:"none",boxSizing:"border-box"},value,onChange},options.map(([v,l])=>React.createElement("option",{key:v,value:v},l)));}
+function Crd({children,style={}}){return React.createElement("div",{style:{background:C.surf,border:`1px solid ${C.bord}`,borderRadius:6,padding:"16px 20px",marginBottom:12,...style}},children);}
+function STtl({children}){return React.createElement("div",{style:{fontSize:11,letterSpacing:"0.15em",textTransform:"uppercase",color:C.muted,marginBottom:12,borderBottom:`1px solid ${C.bord}`,paddingBottom:8}},children);}
 
-// ─── COMPONENTS ───────────────────────────────────────────────────────────────
-const DEFAULT = {borrower_name:"",email:"",phone:"",fico_score:"",monthly_income:"",monthly_debts:"",foreign_national:false,vesting_type:"individual",liquidity_available:"",reserves_available:"",transaction_type:"purchase",purchase_price:"",appraised_value:"",requested_loan_amount:"",monthly_rent:"",annual_taxes:"",annual_insurance:"",dscr:"",property_type:"sfr",occupancy_type:"investor",short_term_rental:false,state:"LA",interest_only_requested:false,prepay_preference:"does_not_matter",entity_vesting_required:false,notes:""};
-
-function ScoreBar({score,max,color}){
-  const pct=Math.round((score/max)*100);
-  return React.createElement("div",{style:{height:4,borderRadius:2,background:C.bord,overflow:"hidden"}},
-    React.createElement("div",{style:{height:"100%",width:pct+"%",background:color==="green"?C.grn:C.accL,borderRadius:2,transition:"width .4s"}}));
-}
-
-function Badge({children,color}){
-  const bg=color==="green"?C.grnD:color==="red"?C.redD:color==="orange"?C.oraD:C.accD;
-  const fg=color==="green"?C.grn:color==="red"?C.red:color==="orange"?C.ora:C.accL;
-  return React.createElement("span",{style:{display:"inline-block",padding:"2px 8px",borderRadius:3,fontSize:10,fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",background:bg,color:fg}},children);
-}
-
-function Field({label,children}){
-  return React.createElement("div",null,
-    React.createElement("label",{style:{display:"block",fontSize:10,letterSpacing:"0.1em",textTransform:"uppercase",color:C.muted,marginBottom:4}},label),
-    children);
-}
-
-function Input({value,onChange,type="text",placeholder=""}){
-  return React.createElement("input",{style:{width:"100%",background:C.surf2,border:`1px solid ${C.bord}`,borderRadius:4,padding:"7px 10px",color:C.txt,fontSize:13,fontFamily:"inherit",outline:"none",boxSizing:"border-box"},type,placeholder,value,onChange});
-}
-
-function Select({value,onChange,options}){
-  return React.createElement("select",{style:{width:"100%",background:C.surf2,border:`1px solid ${C.bord}`,borderRadius:4,padding:"7px 10px",color:C.txt,fontSize:13,fontFamily:"inherit",outline:"none",boxSizing:"border-box"},value,onChange},
-    options.map(([v,l])=>React.createElement("option",{key:v,value:v},l)));
-}
-
-function Card({children,style={}}){
-  return React.createElement("div",{style:{background:C.surf,border:`1px solid ${C.bord}`,borderRadius:6,padding:"16px 20px",marginBottom:12,...style}},children);
-}
-
-function SectionTitle({children}){
-  return React.createElement("div",{style:{fontSize:11,letterSpacing:"0.15em",textTransform:"uppercase",color:C.muted,marginBottom:12,borderBottom:`1px solid ${C.bord}`,paddingBottom:8}},children);
-}
-
-function Grid({cols=2,children,gap=12}){
-  return React.createElement("div",{style:{display:"grid",gridTemplateColumns:`repeat(${cols},1fr)`,gap,marginBottom:10}},children);
+// ─── RATE BADGE ───────────────────────────────────────────────────────────────
+function RateBadge({l}){
+  const stale=isStale(l.rate_updated);
+  if(!l.base_rate)return React.createElement("span",{style:{fontSize:10,color:C.muted}},"No rate on file");
+  return React.createElement("div",{style:{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}},
+    React.createElement("span",{style:{fontSize:14,fontWeight:700,color:stale?C.ora:C.grn}},fmtRate(l.base_rate)),
+    l.rate_buydown&&React.createElement("span",{style:{fontSize:11,color:C.dim}},`(${fmtRate(l.rate_buydown)} w/1pt)`),
+    l.points_to_par!=null&&React.createElement("span",{style:{fontSize:10,color:C.muted}},`${l.points_to_par}pts`),
+    l.rate_updated&&React.createElement("span",{style:{fontSize:9,color:stale?C.ora:C.muted,background:stale?C.oraD:"transparent",borderRadius:3,padding:stale?"1px 5px":"0"}},stale?`⚠ ${l.rate_updated}`:`↻ ${l.rate_updated}`));
 }
 
 // ─── INTAKE PAGE ──────────────────────────────────────────────────────────────
 function IntakePage({inp,set,onRun}){
   const d=derived(inp);
   const ch=(k,v)=>set(p=>({...p,[k]:v}));
-  const numCh=(k)=>(e)=>ch(k,e.target.value===""?"":parseFloat(e.target.value));
+  const lf=(k,raw)=>{
+    const v=raw===""?"":parseFloat(raw);
+    set(p=>{
+      const n={...p,[k]:v};
+      const price=parseFloat(n.purchase_price)||0,loan=parseFloat(n.requested_loan_amount)||0,down=parseFloat(n.down_payment)||0;
+      if(k==="purchase_price"&&price){if(loan)n.down_payment=(price-loan).toFixed(0);else if(down)n.requested_loan_amount=(price-down).toFixed(0);}
+      else if(k==="requested_loan_amount"&&loan){if(price)n.down_payment=(price-loan).toFixed(0);}
+      else if(k==="down_payment"&&down){if(price)n.requested_loan_amount=(price-down).toFixed(0);}
+      return n;
+    });
+  };
+  const nc=(k)=>(e)=>ch(k,e.target.value===""?"":parseFloat(e.target.value));
+  const downDisplay=inp.purchase_price&&inp.requested_loan_amount?`$${(parseFloat(inp.purchase_price)-parseFloat(inp.requested_loan_amount)).toLocaleString(undefined,{maximumFractionDigits:0})}`:inp.down_payment?`$${parseFloat(inp.down_payment).toLocaleString(undefined,{maximumFractionDigits:0})}`:"—";
 
   return React.createElement("div",{style:{padding:"24px",maxWidth:1200,margin:"0 auto"}},
     React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}},
       React.createElement("div",null,
-        React.createElement("div",{style:{fontSize:18,fontWeight:700,letterSpacing:"0.04em"}},"\u2022 Borrower / Deal Intake"),
+        React.createElement("div",{style:{fontSize:18,fontWeight:700,letterSpacing:"0.04em"}},"• Borrower / Deal Intake"),
         React.createElement("div",{style:{color:C.muted,fontSize:12,marginTop:3}},"Enter deal details to run lender matching")),
-      React.createElement("button",{style:{background:C.acc,color:"#fff",border:"none",borderRadius:4,padding:"9px 20px",fontSize:11,fontFamily:"inherit",letterSpacing:"0.1em",textTransform:"uppercase",cursor:"pointer",fontWeight:700},onClick:onRun},"Run Match Engine \u2192")),
-    // Metrics bar
-    React.createElement(Card,null,
-      React.createElement(SectionTitle,null,"Calculated Metrics"),
-      React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12}},
-        [["LTV",d._ltv?`${d._ltv}%`:"—"],["DSCR (est)",d._dscr||inp.dscr||"—"],["PITIA (est)",d._pitia?`$${parseInt(d._pitia).toLocaleString()}`:"—"],["DTI (est)",d._dti?`${d._dti}%`:"—"]].map(([lbl,val])=>
+      React.createElement("button",{style:{background:C.acc,color:"#fff",border:"none",borderRadius:4,padding:"9px 20px",fontSize:11,fontFamily:"inherit",letterSpacing:"0.1em",textTransform:"uppercase",cursor:"pointer",fontWeight:700},onClick:onRun},"Run Match Engine →")),
+    React.createElement(Crd,null,
+      React.createElement(STtl,null,"Calculated Metrics"),
+      React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:12}},
+        [["LTV",d._ltv?`${d._ltv}%`:"—"],["Down Payment",downDisplay],["DSCR (est)",d._dscr||inp.dscr||"—"],["PITIA (est)",d._pitia?`$${parseInt(d._pitia).toLocaleString()}`:"—"],["DTI (est)",d._dti?`${d._dti}%`:"—"]].map(([lbl,val])=>
           React.createElement("div",{key:lbl,style:{background:C.surf2,border:`1px solid ${C.bord}`,borderRadius:4,padding:"10px 14px"}},
             React.createElement("div",{style:{fontSize:10,color:C.muted,letterSpacing:"0.08em",textTransform:"uppercase"}},lbl),
             React.createElement("div",{style:{fontSize:16,fontWeight:700,color:C.accL,marginTop:2}},val))))),
     React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}},
-      // Borrower card
-      React.createElement(Card,null,
-        React.createElement(SectionTitle,null,"Borrower"),
+      React.createElement(Crd,null,
+        React.createElement(STtl,null,"Borrower"),
         React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:10}},
-          React.createElement(Field,{label:"Borrower Name"},React.createElement(Input,{value:inp.borrower_name,onChange:e=>ch("borrower_name",e.target.value)})),
+          React.createElement(Fld,{label:"Borrower Name"},React.createElement(Inp,{value:inp.borrower_name,onChange:e=>ch("borrower_name",e.target.value)})),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"FICO Score"},React.createElement(Input,{value:inp.fico_score,onChange:numCh("fico_score"),type:"number",placeholder:"720"})),
-            React.createElement(Field,{label:"Vesting Type"},React.createElement(Select,{value:inp.vesting_type,onChange:e=>ch("vesting_type",e.target.value),options:[["individual","Individual"],["llc","LLC"],["trust","Trust"],["corp","Corporation"],["other","Other"]]}))),
+            React.createElement(Fld,{label:"FICO Score"},React.createElement(Inp,{value:inp.fico_score,onChange:nc("fico_score"),type:"number",placeholder:"720"})),
+            React.createElement(Fld,{label:"Vesting Type"},React.createElement(Sel,{value:inp.vesting_type,onChange:e=>ch("vesting_type",e.target.value),options:[["individual","Individual"],["llc","LLC"],["trust","Trust"],["corp","Corporation"],["other","Other"]]}))),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"Monthly Income ($)"},React.createElement(Input,{value:inp.monthly_income,onChange:numCh("monthly_income"),type:"number",placeholder:"0"})),
-            React.createElement(Field,{label:"Monthly Debts ($)"},React.createElement(Input,{value:inp.monthly_debts,onChange:numCh("monthly_debts"),type:"number",placeholder:"0"}))),
+            React.createElement(Fld,{label:"Monthly Income ($)"},React.createElement(Inp,{value:inp.monthly_income,onChange:nc("monthly_income"),type:"number",placeholder:"0"})),
+            React.createElement(Fld,{label:"Monthly Debts ($)"},React.createElement(Inp,{value:inp.monthly_debts,onChange:nc("monthly_debts"),type:"number",placeholder:"0"}))),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"Liquidity ($)"},React.createElement(Input,{value:inp.liquidity_available,onChange:numCh("liquidity_available"),type:"number"})),
-            React.createElement(Field,{label:"Reserves ($)"},React.createElement(Input,{value:inp.reserves_available,onChange:numCh("reserves_available"),type:"number"}))),
+            React.createElement(Fld,{label:"Liquidity ($)"},React.createElement(Inp,{value:inp.liquidity_available,onChange:nc("liquidity_available"),type:"number"})),
+            React.createElement(Fld,{label:"Reserves ($)"},React.createElement(Inp,{value:inp.reserves_available,onChange:nc("reserves_available"),type:"number"}))),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"Foreign National"},
-              React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},
-                React.createElement("input",{type:"checkbox",checked:!!inp.foreign_national,onChange:e=>ch("foreign_national",e.target.checked),style:{accentColor:C.acc}}),
-                React.createElement("span",{style:{color:C.dim,fontSize:12}},"FN borrower"))),
-            React.createElement(Field,{label:"Entity Vesting Required"},
-              React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},
-                React.createElement("input",{type:"checkbox",checked:!!inp.entity_vesting_required,onChange:e=>ch("entity_vesting_required",e.target.checked),style:{accentColor:C.acc}}),
-                React.createElement("span",{style:{color:C.dim,fontSize:12}},"Requires LLC")))))),
-      // Property card
-      React.createElement(Card,null,
-        React.createElement(SectionTitle,null,"Property"),
+            React.createElement(Fld,{label:"Foreign National"},React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},React.createElement("input",{type:"checkbox",checked:!!inp.foreign_national,onChange:e=>ch("foreign_national",e.target.checked),style:{accentColor:C.acc}}),React.createElement("span",{style:{color:C.dim,fontSize:12}},"FN borrower"))),
+            React.createElement(Fld,{label:"Entity Vesting Required"},React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},React.createElement("input",{type:"checkbox",checked:!!inp.entity_vesting_required,onChange:e=>ch("entity_vesting_required",e.target.checked),style:{accentColor:C.acc}}),React.createElement("span",{style:{color:C.dim,fontSize:12}},"Requires LLC")))))),
+      React.createElement(Crd,null,
+        React.createElement(STtl,null,"Property"),
         React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:10}},
-          React.createElement(Field,{label:"State (Abbreviation)"},React.createElement(Input,{value:inp.state,onChange:e=>ch("state",e.target.value),placeholder:"LA"})),
+          React.createElement(Fld,{label:"State"},React.createElement(Inp,{value:inp.state,onChange:e=>ch("state",e.target.value),placeholder:"LA"})),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"Property Type"},React.createElement(Select,{value:inp.property_type,onChange:e=>ch("property_type",e.target.value),options:[["sfr","SFR / Single Family"],["2_4_unit","2-4 Unit"],["condo","Condo (Warrantable)"],["non_warrantable_condo","Non-Warrantable Condo"],["townhome","Townhome"],["pud","PUD"],["mixed_use","Mixed Use"],["multifamily_5_plus","Multifamily 5+"]]})),
-            React.createElement(Field,{label:"Occupancy"},React.createElement(Select,{value:inp.occupancy_type,onChange:e=>ch("occupancy_type",e.target.value),options:[["investor","Investor"],["second_home","Second Home"],["primary","Primary"]]}))),
+            React.createElement(Fld,{label:"Property Type"},React.createElement(Sel,{value:inp.property_type,onChange:e=>ch("property_type",e.target.value),options:[["sfr","SFR / Single Family"],["2_4_unit","2-4 Unit"],["condo","Condo (Warrantable)"],["non_warrantable_condo","Non-Warrantable Condo"],["townhome","Townhome"],["pud","PUD"],["mixed_use","Mixed Use"],["multifamily_5_plus","Multifamily 5+"]]})),
+            React.createElement(Fld,{label:"Occupancy"},React.createElement(Sel,{value:inp.occupancy_type,onChange:e=>ch("occupancy_type",e.target.value),options:[["investor","Investor"],["second_home","Second Home"],["primary","Primary"]]}))),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"Purchase Price ($)"},React.createElement(Input,{value:inp.purchase_price,onChange:numCh("purchase_price"),type:"number"})),
-            React.createElement(Field,{label:"Appraised Value ($)"},React.createElement(Input,{value:inp.appraised_value,onChange:numCh("appraised_value"),type:"number"}))),
+            React.createElement(Fld,{label:"Appraised Value ($)"},React.createElement(Inp,{value:inp.appraised_value,onChange:nc("appraised_value"),type:"number",placeholder:"If diff from purchase"})),
+            React.createElement(Fld,{label:"Annual Taxes ($)"},React.createElement(Inp,{value:inp.annual_taxes,onChange:nc("annual_taxes"),type:"number"}))),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"Annual Taxes ($)"},React.createElement(Input,{value:inp.annual_taxes,onChange:numCh("annual_taxes"),type:"number"})),
-            React.createElement(Field,{label:"Annual Insurance ($)"},React.createElement(Input,{value:inp.annual_insurance,onChange:numCh("annual_insurance"),type:"number"}))),
+            React.createElement(Fld,{label:"Annual Insurance ($)"},React.createElement(Inp,{value:inp.annual_insurance,onChange:nc("annual_insurance"),type:"number"})),
+            React.createElement("div",null)),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}},
-            React.createElement(Field,{label:"Short-Term Rental"},
-              React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},
-                React.createElement("input",{type:"checkbox",checked:!!inp.short_term_rental,onChange:e=>ch("short_term_rental",e.target.checked),style:{accentColor:C.acc}}),
-                React.createElement("span",{style:{color:C.dim,fontSize:12}},"STR / Airbnb / VRBO"))),
-            React.createElement(Field,{label:"Interest Only"},
-              React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},
-                React.createElement("input",{type:"checkbox",checked:!!inp.interest_only_requested,onChange:e=>ch("interest_only_requested",e.target.checked),style:{accentColor:C.acc}}),
-                React.createElement("span",{style:{color:C.dim,fontSize:12}},"IO requested")))))),
-    // Loan Request
-    React.createElement(Card,null,
-      React.createElement(SectionTitle,null,"Loan Request"),
+            React.createElement(Fld,{label:"Short-Term Rental"},React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},React.createElement("input",{type:"checkbox",checked:!!inp.short_term_rental,onChange:e=>ch("short_term_rental",e.target.checked),style:{accentColor:C.acc}}),React.createElement("span",{style:{color:C.dim,fontSize:12}},"STR / Airbnb / VRBO"))),
+            React.createElement(Fld,{label:"Interest Only"},React.createElement("label",{style:{display:"flex",alignItems:"center",gap:8,cursor:"pointer",marginTop:4}},React.createElement("input",{type:"checkbox",checked:!!inp.interest_only_requested,onChange:e=>ch("interest_only_requested",e.target.checked),style:{accentColor:C.acc}}),React.createElement("span",{style:{color:C.dim,fontSize:12}},"IO requested"))))))),
+    React.createElement(Crd,null,
+      React.createElement(STtl,null,"Loan Request"),
       React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12}},
-        React.createElement(Field,{label:"Transaction Type"},React.createElement(Select,{value:inp.transaction_type,onChange:e=>ch("transaction_type",e.target.value),options:[["purchase","Purchase"],["rate_term_refi","Rate / Term Refi"],["cash_out_refi","Cash-Out Refi"]]})),
-        React.createElement(Field,{label:"Loan Amount ($)"},React.createElement(Input,{value:inp.requested_loan_amount,onChange:numCh("requested_loan_amount"),type:"number"})),
-        React.createElement(Field,{label:"Monthly Rent ($)"},React.createElement(Input,{value:inp.monthly_rent,onChange:numCh("monthly_rent"),type:"number",placeholder:"Gross rent"})),
-        React.createElement(Field,{label:"DSCR (if known)"},React.createElement(Input,{value:inp.dscr,onChange:numCh("dscr"),type:"number",placeholder:"Auto-calc"}))),
-      React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginTop:10}},
-        React.createElement(Field,{label:"Prepay Preference"},React.createElement(Select,{value:inp.prepay_preference,onChange:e=>ch("prepay_preference",e.target.value),options:[["none","No prepay (prefer)"],["short","Short OK (\u226412 mo)"],["flexible","Flexible"],["does_not_matter","Doesn\u2019t matter"]]})))))
-  );
+        React.createElement(Fld,{label:"Transaction Type"},React.createElement(Sel,{value:inp.transaction_type,onChange:e=>ch("transaction_type",e.target.value),options:[["purchase","Purchase"],["rate_term_refi","Rate / Term Refi"],["cash_out_refi","Cash-Out Refi"]]})),
+        React.createElement(Fld,{label:"Purchase Price ($)"},React.createElement(Inp,{value:inp.purchase_price,onChange:e=>lf("purchase_price",e.target.value),type:"number",placeholder:"e.g. 350000"})),
+        React.createElement(Fld,{label:"Down Payment ($)"},React.createElement(Inp,{value:inp.down_payment,onChange:e=>lf("down_payment",e.target.value),type:"number",placeholder:"e.g. 70000"})),
+        React.createElement(Fld,{label:"Loan Amount ($)"},React.createElement(Inp,{value:inp.requested_loan_amount,onChange:e=>lf("requested_loan_amount",e.target.value),type:"number",placeholder:"e.g. 280000"}))),
+      React.createElement("div",{style:{fontSize:10,color:C.muted,marginBottom:10,marginTop:4}},"→ Enter any two of Purchase Price / Down Payment / Loan Amount — the third auto-calculates."),
+      React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12}},
+        React.createElement(Fld,{label:"Monthly Rent ($)"},React.createElement(Inp,{value:inp.monthly_rent,onChange:nc("monthly_rent"),type:"number",placeholder:"Gross rent"})),
+        React.createElement(Fld,{label:"DSCR (if known)"},React.createElement(Inp,{value:inp.dscr,onChange:nc("dscr"),type:"number",placeholder:"Auto-calc"})),
+        React.createElement(Fld,{label:"Prepay Preference"},React.createElement(Sel,{value:inp.prepay_preference,onChange:e=>ch("prepay_preference",e.target.value),options:[["none","No prepay (prefer)"],["short","Short OK (≤12 mo)"],["flexible","Flexible"],["does_not_matter","Doesn't matter"]]})))));
 }
 
 // ─── MATCH CARD ───────────────────────────────────────────────────────────────
 function MatchCard({result,onSelect,selected,showSelect}){
-  const {lender:l,match:m,score:sc}=result;
-  const isM=m.status==="match", isR=m.status==="needs_review", isN=m.status==="no_match";
-  const bord=isM?"#1e3a5f":isR?"#451a03":C.bord;
-  return React.createElement("div",{style:{background:C.surf,border:`1px solid ${bord}`,borderRadius:6,padding:"14px 18px",marginBottom:10}},
+  const{lender:l,match:m,score:sc}=result;
+  const isM=m.status==="match",isR=m.status==="needs_review",isN=m.status==="no_match";
+  return React.createElement("div",{style:{background:C.surf,border:`1px solid ${isM?"#1e3a5f":isR?"#451a03":C.bord}`,borderRadius:6,padding:"14px 18px",marginBottom:10}},
     React.createElement("div",{style:{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16}},
       React.createElement("div",{style:{flex:1}},
-        React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10,marginBottom:6}},
+        React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10,marginBottom:6,flexWrap:"wrap"}},
           showSelect&&(isM||isR)&&React.createElement("input",{type:"checkbox",checked:selected,onChange:()=>onSelect(result),style:{accentColor:C.acc}}),
           React.createElement("span",{style:{fontWeight:700,fontSize:13}},l.lender),
           React.createElement("span",{style:{color:C.muted,fontSize:11}},"·"),
-          React.createElement("span",{style:{color:C.dim,fontSize:11}},l.program)),
-        isN&&React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:6,marginTop:4}},
-          m.fails.map((f,i)=>React.createElement("div",{key:i,style:{background:C.redD,border:`1px solid #7f1d1d`,borderRadius:3,padding:"3px 8px",fontSize:11,color:"#fca5a5"}},f.text))),
+          React.createElement("span",{style:{color:C.dim,fontSize:11}},l.program),
+          (isM||isR)&&React.createElement("div",{style:{marginLeft:"auto"}},React.createElement(RateBadge,{l}))),
+        isN&&React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:6,marginTop:4}},m.fails.map((f,i)=>React.createElement("div",{key:i,style:{background:C.redD,border:"1px solid #7f1d1d",borderRadius:3,padding:"3px 8px",fontSize:11,color:"#fca5a5"}},f.text))),
         (isM||isR)&&sc&&React.createElement(React.Fragment,null,
           React.createElement("div",{style:{fontSize:11,color:C.dim,marginBottom:8,lineHeight:1.6}},sc.summary),
           React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}},
@@ -273,12 +312,11 @@ function MatchCard({result,onSelect,selected,showSelect}){
                 React.createElement("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:3}},
                   React.createElement("span",{style:{fontSize:10,color:C.muted,textTransform:"uppercase",letterSpacing:"0.08em"}},lbl),
                   React.createElement("span",{style:{fontSize:10,color:C.dim}},`${val}/${mx}`)),
-                React.createElement(ScoreBar,{score:val,max:mx,color:col})))),
-          sc.cau.length>0&&React.createElement("div",{style:{marginTop:8,display:"flex",flexWrap:"wrap",gap:6}},
-            sc.cau.map((c,i)=>React.createElement("span",{key:i,style:{fontSize:10,color:C.ora,background:C.oraD,borderRadius:3,padding:"2px 7px"}},`\u26a0 ${c}`))),
-          isR&&m.reviews.map((r,i)=>React.createElement("div",{key:i,style:{fontSize:11,color:C.ora,marginTop:4}},`\u26a0 ${r.text}`)),
+                React.createElement(SBar,{score:val,max:mx,color:col})))),
+          sc.cau.length>0&&React.createElement("div",{style:{marginTop:8,display:"flex",flexWrap:"wrap",gap:6}},sc.cau.map((c,i)=>React.createElement("span",{key:i,style:{fontSize:10,color:C.ora,background:C.oraD,borderRadius:3,padding:"2px 7px"}},`⚠ ${c}`))),
+          isR&&m.reviews.map((r,i)=>React.createElement("div",{key:i,style:{fontSize:11,color:C.ora,marginTop:4}},`⚠ ${r.text}`)),
           React.createElement("div",{style:{display:"flex",gap:14,marginTop:10,borderTop:`1px solid ${C.bord}`,paddingTop:10,flexWrap:"wrap"}},
-            [["FICO",l.min_fico?`\u2265${l.min_fico}`:"—"],["DSCR",l.min_dscr?`\u2265${l.min_dscr}`:"—"],["Max LTV",l.max_ltv_purchase?`${l.max_ltv_purchase}%`:"—"],["Loan",l.min_loan&&l.max_loan?`$${(l.min_loan/1000).toFixed(0)}K\u2013$${(l.max_loan/1000000).toFixed(1)}M`:"—"],["STR",l._str?"✓":"✗"],["IO",l._io?"✓":"✗"],["LLC",l._llc?"✓":"✗"],["FN",l._fn?"✓":"✗"],["Prepay",l.prepay_months?`${l.prepay_months}mo`:"None"]].map(([lbl,val])=>
+            [["FICO",l.min_fico?`≥${l.min_fico}`:"—"],["DSCR",l.min_dscr?`≥${l.min_dscr}`:"—"],["Max LTV",l.max_ltv_purchase?`${l.max_ltv_purchase}%`:"—"],["Loan",l.min_loan&&l.max_loan?`$${(l.min_loan/1000).toFixed(0)}K–$${(l.max_loan/1000000).toFixed(1)}M`:"—"],["STR",l._str?"✓":"✗"],["IO",l._io?"✓":"✗"],["LLC",l._llc?"✓":"✗"],["FN",l._fn?"✓":"✗"],["Prepay",l.prepay_months?`${l.prepay_months}mo`:"None"]].map(([lbl,val])=>
               React.createElement("div",{key:lbl,style:{textAlign:"center"}},
                 React.createElement("div",{style:{fontSize:9,color:C.muted,textTransform:"uppercase",letterSpacing:"0.08em"}},lbl),
                 React.createElement("div",{style:{fontSize:12,color:val==="✓"?C.grn:val==="✗"?C.muted:C.dim,fontWeight:600}},val)))))),
@@ -286,23 +324,33 @@ function MatchCard({result,onSelect,selected,showSelect}){
         (isM||isR)&&sc?React.createElement(React.Fragment,null,
           React.createElement("div",{style:{fontSize:28,fontWeight:700,color:sc.total>=80?C.grn:sc.total>=65?C.accL:C.ora,lineHeight:1}},sc.total),
           React.createElement("div",{style:{fontSize:9,color:C.muted,letterSpacing:"0.08em",textTransform:"uppercase",marginTop:2}},"/100"),
-          React.createElement("div",{style:{marginTop:4}},React.createElement(Badge,{color:sc.total>=80?"green":sc.total>=65?"blue":"orange"},sc.band))):
-        React.createElement(Badge,{color:"red"},"No Match"))));
+          React.createElement("div",{style:{marginTop:4}},React.createElement(Bdg,{color:sc.total>=80?"green":sc.total>=65?"blue":"orange"},sc.band))):
+        React.createElement(Bdg,{color:"red"},"No Match"))));
 }
 
 // ─── RESULTS PAGE ─────────────────────────────────────────────────────────────
-function ResultsPage({results,onCompare}){
-  const [sort,setSort]=useState("score");
-  const [selected,setSelected]=useState([]);
+function ResultsPage({results,onCompare,dataSource}){
+  const[sort,setSort]=useState("score");
+  const[selected,setSelected]=useState([]);
   const matches=results.filter(r=>r.match.status==="match");
   const reviews=results.filter(r=>r.match.status==="needs_review");
   const noms=results.filter(r=>r.match.status==="no_match");
-  const sorted=[...matches].sort((a,b)=>{ if(sort==="score") return b.score.total-a.score.total; if(sort==="fico") return a.lender.min_fico-b.lender.min_fico; if(sort==="ltv") return b.lender.max_ltv_purchase-a.lender.max_ltv_purchase; if(sort==="str") return (b.lender._str?1:0)-(a.lender._str?1:0); if(sort==="llc") return (b.lender._llc?1:0)-(a.lender._llc?1:0); if(sort==="prepay") return (a.lender.prepay_months||0)-(b.lender.prepay_months||0); return 0; });
+  const sorted=[...matches].sort((a,b)=>{
+    if(sort==="score")return b.score.total-a.score.total;
+    if(sort==="rate"){const ar=a.lender.base_rate||999,br=b.lender.base_rate||999;return ar-br;}
+    if(sort==="fico")return a.lender.min_fico-b.lender.min_fico;
+    if(sort==="ltv")return b.lender.max_ltv_purchase-a.lender.max_ltv_purchase;
+    if(sort==="str")return(b.lender._str?1:0)-(a.lender._str?1:0);
+    if(sort==="prepay")return(a.lender.prepay_months||0)-(b.lender.prepay_months||0);
+    return 0;
+  });
   const toggle=r=>setSelected(p=>p.find(x=>x.lender.id===r.lender.id)?p.filter(x=>x.lender.id!==r.lender.id):p.length<5?[...p,r]:p);
-  const btnS=(active)=>({background:active?C.accD:"transparent",color:active?C.accL:C.muted,border:`1px solid ${active?C.acc:C.bord}`,borderRadius:3,padding:"5px 10px",fontSize:10,fontFamily:"inherit",letterSpacing:"0.08em",textTransform:"uppercase",cursor:"pointer"});
+  const bS=(a)=>({background:a?C.accD:"transparent",color:a?C.accL:C.muted,border:`1px solid ${a?C.acc:C.bord}`,borderRadius:3,padding:"5px 10px",fontSize:10,fontFamily:"inherit",letterSpacing:"0.08em",textTransform:"uppercase",cursor:"pointer"});
   return React.createElement("div",{style:{padding:"24px",maxWidth:1200,margin:"0 auto"}},
-    React.createElement("div",{style:{background:"#1a1200",border:"1px solid #713f12",borderRadius:4,padding:"10px 14px",color:"#fbbf24",fontSize:11,marginBottom:20}},
-      "\u26a0 Match results are based on the current lender matrix and program assumptions. Final eligibility is subject to lender underwriting, current guidelines, pricing, and exceptions."),
+    React.createElement("div",{style:{background:dataSource==="live"?"#0a1f0f":"#1a1200",border:`1px solid ${dataSource==="live"?"#166534":"#713f12"}`,borderRadius:4,padding:"8px 14px",color:dataSource==="live"?"#4ade80":"#fbbf24",fontSize:11,marginBottom:10,display:"flex",justifyContent:"space-between"}},
+      React.createElement("span",null,dataSource==="live"?"✓ Live data from Google Sheets":"⚠ Using cached data — Google Sheets unavailable"),
+      React.createElement("span",{style:{opacity:.6}},`${results.length} programs evaluated`)),
+    React.createElement("div",{style:{background:"#1a1200",border:"1px solid #713f12",borderRadius:4,padding:"8px 14px",color:"#fbbf24",fontSize:11,marginBottom:16}},"⚠ Results based on current lender matrix. Final eligibility subject to lender underwriting, guidelines, pricing, and exceptions."),
     React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20,flexWrap:"wrap",gap:12}},
       React.createElement("div",{style:{display:"flex",gap:12}},
         [["Matched",matches.length,"green"],["Review",reviews.length,"orange"],["Rejected",noms.length,"red"]].map(([lbl,n,col])=>
@@ -311,11 +359,10 @@ function ResultsPage({results,onCompare}){
             React.createElement("div",{style:{fontSize:22,fontWeight:700,color:col==="green"?C.grn:col==="orange"?C.ora:C.red}},n)))),
       React.createElement("div",{style:{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}},
         React.createElement("span",{style:{fontSize:11,color:C.muted}},"Sort:"),
-        [["score","Best Score"],["fico","Low FICO"],["ltv","High LTV"],["str","STR First"],["llc","LLC First"],["prepay","Low Prepay"]].map(([v,lbl])=>
-          React.createElement("button",{key:v,style:btnS(sort===v),onClick:()=>setSort(v)},lbl)))),
+        [["score","Best Score"],["rate","Lowest Rate"],["fico","Low FICO"],["ltv","High LTV"],["str","STR First"],["prepay","Low Prepay"]].map(([v,lbl])=>React.createElement("button",{key:v,style:bS(sort===v),onClick:()=>setSort(v)},lbl)))),
     selected.length>0&&React.createElement("div",{style:{background:C.accD,border:`1px solid ${C.acc}`,borderRadius:4,padding:"10px 16px",marginBottom:16,display:"flex",alignItems:"center",justifyContent:"space-between"}},
       React.createElement("span",{style:{fontSize:12,color:C.accL}},`${selected.length} lender${selected.length>1?"s":""} selected`),
-      React.createElement("button",{style:{background:C.acc,color:"#fff",border:"none",borderRadius:4,padding:"7px 16px",fontSize:11,fontFamily:"inherit",letterSpacing:"0.1em",textTransform:"uppercase",cursor:"pointer",fontWeight:700},onClick:()=>onCompare(selected)},"Compare Selected \u2192")),
+      React.createElement("button",{style:{background:C.acc,color:"#fff",border:"none",borderRadius:4,padding:"7px 16px",fontSize:11,fontFamily:"inherit",cursor:"pointer",fontWeight:700},onClick:()=>onCompare(selected)},"Compare Selected →")),
     sorted.length>0&&React.createElement(React.Fragment,null,
       React.createElement("div",{style:{fontSize:11,letterSpacing:"0.15em",textTransform:"uppercase",color:C.muted,marginBottom:12,borderBottom:`1px solid ${C.bord}`,paddingBottom:8}},"Matched Lenders — Ranked Best to Worst"),
       sorted.map(r=>React.createElement(MatchCard,{key:r.lender.id,result:r,onSelect:toggle,selected:!!selected.find(x=>x.lender.id===r.lender.id),showSelect:true}))),
@@ -329,83 +376,117 @@ function ResultsPage({results,onCompare}){
 
 // ─── COMPARE PAGE ─────────────────────────────────────────────────────────────
 function ComparePage({cs}){
-  if(!cs||cs.length===0) return React.createElement("div",{style:{padding:24,color:C.muted}},"No lenders selected. Go to Results and select up to 5 lenders to compare.");
-  const rows=[["Score",r=>r.score?.total?`${r.score.total}/100`:"—"],["Fit Band",r=>r.score?.band||"—"],["Min FICO",r=>r.lender.min_fico||"—"],["Min DSCR",r=>r.lender.min_dscr||"—"],["Max LTV (Purchase)",r=>r.lender.max_ltv_purchase?`${r.lender.max_ltv_purchase}%`:"—"],["Max LTV (Cash-Out)",r=>r.lender.max_ltv_cashout?`${r.lender.max_ltv_cashout}%`:"—"],["Min Loan",r=>r.lender.min_loan?`$${r.lender.min_loan.toLocaleString()}`:"—"],["Max Loan",r=>r.lender.max_loan?`$${r.lender.max_loan.toLocaleString()}`:"—"],["STR Allowed",r=>r.lender._str?"✓ Yes":"✗ No"],["Foreign National",r=>r.lender._fn?"✓ Yes":"✗ No"],["Interest Only",r=>r.lender._io?"✓ Yes":"✗ No"],["LLC Vesting",r=>r.lender._llc?"✓ Yes":"✗ No"],["Prepay",r=>r.lender.prepay_months?`${r.lender.prepay_months} mo`:"None"],["States",r=>r.lender._states.all?"All 50":r.lender._states.states.join(", ")||"—"],["Property Types",r=>r.lender.property_types||"—"],["Notes",r=>r.lender.notes||"—"],["Eligibility",r=>r.score?`${r.score.elig}/40`:"—"],["Features",r=>r.score?`${r.score.feat}/25`:"—"],["Friction",r=>r.score?`${r.score.fric}/15`:"—"],["Flexibility",r=>r.score?`${r.score.flex}/20`:"—"]];
+  if(!cs||cs.length===0)return React.createElement("div",{style:{padding:24,color:C.muted}},"No lenders selected. Go to Results and select up to 5 lenders to compare.");
+  const rows=[["Score",r=>r.score?.total?`${r.score.total}/100`:"—"],["Fit Band",r=>r.score?.band||"—"],["Base Rate",r=>r.lender.base_rate?fmtRate(r.lender.base_rate):"—"],["Rate w/ 1pt",r=>r.lender.rate_buydown?fmtRate(r.lender.rate_buydown):"—"],["Points to Par",r=>r.lender.points_to_par!=null?String(r.lender.points_to_par):"—"],["Rate Updated",r=>r.lender.rate_updated||"—"],["Min FICO",r=>r.lender.min_fico||"—"],["Min DSCR",r=>r.lender.min_dscr||"—"],["Max LTV Buy",r=>r.lender.max_ltv_purchase?`${r.lender.max_ltv_purchase}%`:"—"],["Max LTV C/O",r=>r.lender.max_ltv_cashout?`${r.lender.max_ltv_cashout}%`:"—"],["Min Loan",r=>r.lender.min_loan?`$${r.lender.min_loan.toLocaleString()}`:"—"],["Max Loan",r=>r.lender.max_loan?`$${r.lender.max_loan.toLocaleString()}`:"—"],["STR",r=>r.lender._str?"✓ Yes":"✗ No"],["Foreign National",r=>r.lender._fn?"✓ Yes":"✗ No"],["Interest Only",r=>r.lender._io?"✓ Yes":"✗ No"],["LLC Vesting",r=>r.lender._llc?"✓ Yes":"✗ No"],["Prepay",r=>r.lender.prepay_months?`${r.lender.prepay_months} mo`:"None"],["States",r=>r.lender._states.all?"All 50":r.lender._states.states.join(", ")||"—"],["Property Types",r=>r.lender.property_types||"—"],["Notes",r=>r.lender.notes||"—"],["Eligibility",r=>r.score?`${r.score.elig}/40`:"—"],["Features",r=>r.score?`${r.score.feat}/25`:"—"],["Friction",r=>r.score?`${r.score.fric}/15`:"—"],["Flexibility",r=>r.score?`${r.score.flex}/20`:"—"]];
+  const rateRows=new Set(["Base Rate","Rate w/ 1pt","Points to Par","Rate Updated"]);
   return React.createElement("div",{style:{padding:"24px",maxWidth:1200,margin:"0 auto"}},
     React.createElement("div",{style:{fontSize:18,fontWeight:700,marginBottom:20}},"Side-by-Side Comparison"),
     React.createElement("div",{style:{overflowX:"auto"}},
       React.createElement("table",{style:{width:"100%",borderCollapse:"collapse",fontSize:11}},
-        React.createElement("thead",null,
-          React.createElement("tr",null,
-            React.createElement("th",{style:{textAlign:"left",padding:"8px 12px",background:C.surf2,color:C.muted,fontSize:9,letterSpacing:"0.1em",textTransform:"uppercase",width:160,borderRight:`1px solid ${C.bord}`,borderBottom:`1px solid ${C.bord}`}},"Field"),
-            cs.map(r=>React.createElement("th",{key:r.lender.id,style:{textAlign:"center",padding:"8px 12px",background:C.surf2,color:C.accL,fontSize:11,borderRight:`1px solid ${C.bord}`,borderBottom:`1px solid ${C.bord}`}},r.lender.lender)))),
-        React.createElement("tbody",null,
-          rows.map(([label,fn],i)=>React.createElement("tr",{key:label,style:{background:i%2===0?C.surf:C.surf2}},
-            React.createElement("td",{style:{padding:"7px 12px",color:C.muted,fontSize:9,letterSpacing:"0.06em",textTransform:"uppercase",borderRight:`1px solid ${C.bord}`,whiteSpace:"nowrap"}},label),
-            cs.map(r=>{ const val=fn(r); const isCheck=val==="✓ Yes"||val==="✗ No"; const isScore=label==="Score"; return React.createElement("td",{key:r.lender.id,style:{padding:"7px 12px",textAlign:"center",borderRight:`1px solid ${C.bord}`,color:isCheck?(val.startsWith("✓")?C.grn:C.muted):isScore?C.accL:C.dim,fontWeight:isScore?700:400,fontSize:isScore?14:11,maxWidth:180,wordBreak:"break-word",verticalAlign:"top"}},val); })))))));
+        React.createElement("thead",null,React.createElement("tr",null,
+          React.createElement("th",{style:{textAlign:"left",padding:"8px 12px",background:C.surf2,color:C.muted,fontSize:9,letterSpacing:"0.1em",textTransform:"uppercase",width:160,borderRight:`1px solid ${C.bord}`,borderBottom:`1px solid ${C.bord}`}},"Field"),
+          cs.map(r=>React.createElement("th",{key:r.lender.id,style:{textAlign:"center",padding:"8px 12px",background:C.surf2,color:C.accL,fontSize:11,borderRight:`1px solid ${C.bord}`,borderBottom:`1px solid ${C.bord}`}},r.lender.lender)))),
+        React.createElement("tbody",null,rows.map(([label,fn],i)=>{
+          const ir=rateRows.has(label);
+          return React.createElement("tr",{key:label,style:{background:ir?"#0a140a":i%2===0?C.surf:C.surf2}},
+            React.createElement("td",{style:{padding:"7px 12px",color:ir?C.grn:C.muted,fontSize:9,letterSpacing:"0.06em",textTransform:"uppercase",borderRight:`1px solid ${C.bord}`,whiteSpace:"nowrap"}},label),
+            cs.map(r=>{const val=fn(r);const ic=val==="✓ Yes"||val==="✗ No";const isc=label==="Score";return React.createElement("td",{key:r.lender.id,style:{padding:"7px 12px",textAlign:"center",borderRight:`1px solid ${C.bord}`,color:ic?(val.startsWith("✓")?C.grn:C.muted):isc?C.accL:ir?C.grn:C.dim,fontWeight:isc||ir?700:400,fontSize:isc?14:11,maxWidth:180,wordBreak:"break-word",verticalAlign:"top"}},val);}));
+        })))));
 }
 
 // ─── ADMIN PAGE ───────────────────────────────────────────────────────────────
-function AdminPage(){
+function AdminPage({lenders,dataSource,fetchedAt,onRefresh,loading}){
   return React.createElement("div",{style:{padding:"24px",maxWidth:1400,margin:"0 auto"}},
-    React.createElement("div",{style:{fontSize:18,fontWeight:700,marginBottom:20}},"Lender Matrix — Admin Preview"),
+    React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}},
+      React.createElement("div",null,
+        React.createElement("div",{style:{fontSize:18,fontWeight:700}},"Lender Matrix — Admin Preview"),
+        React.createElement("div",{style:{fontSize:11,color:C.muted,marginTop:4}},dataSource==="live"?`✓ Live from Google Sheets · Fetched at ${fetchedAt}`:"⚠ Fallback data — Google Sheets unavailable")),
+      React.createElement("button",{style:{background:C.acc,color:"#fff",border:"none",borderRadius:4,padding:"7px 16px",fontSize:11,fontFamily:"inherit",cursor:"pointer",opacity:loading?.5:1},onClick:onRefresh,disabled:loading},loading?"Refreshing...":"↻ Refresh from Sheet")),
     React.createElement("div",{style:{overflowX:"auto"}},
       React.createElement("table",{style:{width:"100%",borderCollapse:"collapse",fontSize:11}},
-        React.createElement("thead",null,
-          React.createElement("tr",null,
-            ["Lender","Program","FICO","DSCR","LTV Buy","LTV CO","Min $","Max $","STR","FN","IO","LLC","Prepay","States","Property Types"].map(h=>
-              React.createElement("th",{key:h,style:{textAlign:"left",padding:"6px 10px",background:C.surf2,color:C.muted,fontSize:9,letterSpacing:"0.1em",textTransform:"uppercase",borderBottom:`1px solid ${C.bord}`,whiteSpace:"nowrap"}},h)))),
-        React.createElement("tbody",null,
-          LENDERS.map((l,i)=>React.createElement("tr",{key:i,style:{background:i%2===0?C.surf:C.surf2}},
+        React.createElement("thead",null,React.createElement("tr",null,
+          ["Lender","Program","FICO","DSCR","LTV Buy","LTV CO","Min $","Max $","STR","FN","IO","LLC","Prepay","Base Rate","1pt Rate","Pts","Updated","States"].map(h=>
+            React.createElement("th",{key:h,style:{textAlign:"left",padding:"6px 10px",background:C.surf2,color:C.muted,fontSize:9,letterSpacing:"0.1em",textTransform:"uppercase",borderBottom:`1px solid ${C.bord}`,whiteSpace:"nowrap"}},h)))),
+        React.createElement("tbody",null,lenders.map((l,i)=>{
+          const stale=isStale(l.rate_updated);
+          return React.createElement("tr",{key:i,style:{background:i%2===0?C.surf:C.surf2}},
             React.createElement("td",{style:{padding:"5px 10px",color:C.txt,whiteSpace:"nowrap"}},l.lender),
-            React.createElement("td",{style:{padding:"5px 10px",color:C.dim,maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},l.program),
-            React.createElement("td",{style:{padding:"5px 10px",color:C.accL}},l.min_fico),
-            React.createElement("td",{style:{padding:"5px 10px",color:C.accL}},l.min_dscr),
-            React.createElement("td",{style:{padding:"5px 10px"}},l.max_ltv_purchase+"%"),
-            React.createElement("td",{style:{padding:"5px 10px"}},l.max_ltv_cashout+"%"),
-            React.createElement("td",{style:{padding:"5px 10px"}},"$"+(l.min_loan/1000).toFixed(0)+"K"),
-            React.createElement("td",{style:{padding:"5px 10px"}},"$"+(l.max_loan/1000000).toFixed(1)+"M"),
+            React.createElement("td",{style:{padding:"5px 10px",color:C.dim,maxWidth:160,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},l.program),
+            React.createElement("td",{style:{padding:"5px 10px",color:C.accL}},l.min_fico||"—"),
+            React.createElement("td",{style:{padding:"5px 10px",color:C.accL}},l.min_dscr||"—"),
+            React.createElement("td",{style:{padding:"5px 10px"}},(l.max_ltv_purchase||"—")+(l.max_ltv_purchase?"%":"")),
+            React.createElement("td",{style:{padding:"5px 10px"}},(l.max_ltv_cashout||"—")+(l.max_ltv_cashout?"%":"")),
+            React.createElement("td",{style:{padding:"5px 10px"}},l.min_loan?"$"+(l.min_loan/1000).toFixed(0)+"K":"—"),
+            React.createElement("td",{style:{padding:"5px 10px"}},l.max_loan?"$"+(l.max_loan/1000000).toFixed(1)+"M":"—"),
             React.createElement("td",{style:{padding:"5px 10px",color:l._str?C.grn:C.muted}},l._str?"Y":"N"),
             React.createElement("td",{style:{padding:"5px 10px",color:l._fn?C.grn:C.muted}},l._fn?"Y":"N"),
             React.createElement("td",{style:{padding:"5px 10px",color:l._io?C.grn:C.muted}},l._io?"Y":"N"),
             React.createElement("td",{style:{padding:"5px 10px",color:l._llc?C.grn:C.muted}},l._llc?"Y":"N"),
             React.createElement("td",{style:{padding:"5px 10px"}},l.prepay_months?l.prepay_months+"mo":"None"),
-            React.createElement("td",{style:{padding:"5px 10px",color:l._states.all?C.grn:C.dim}},l._states.all?"All 50":l._states.states.join(", ")),
-            React.createElement("td",{style:{padding:"5px 10px",color:C.dim,maxWidth:200,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},l.property_types)))))),
-    React.createElement("div",{style:{marginTop:16,color:C.muted,fontSize:11}},LENDERS.length+" lender-program records loaded \u00b7 All fields parsed and normalized"));
+            React.createElement("td",{style:{padding:"5px 10px",color:l.base_rate?(stale?C.ora:C.grn):C.muted,fontWeight:l.base_rate?700:400}},l.base_rate?fmtRate(l.base_rate):"—"),
+            React.createElement("td",{style:{padding:"5px 10px",color:C.dim}},l.rate_buydown?fmtRate(l.rate_buydown):"—"),
+            React.createElement("td",{style:{padding:"5px 10px",color:C.dim}},l.points_to_par!=null?l.points_to_par:"—"),
+            React.createElement("td",{style:{padding:"5px 10px",color:stale?C.ora:C.muted,fontSize:10}},l.rate_updated||(l.base_rate?"no date":"—")),
+            React.createElement("td",{style:{padding:"5px 10px",color:l._states.all?C.grn:C.dim}},l._states.all?"All 50":l._states.states.join(", ")));
+        })))),
+    React.createElement("div",{style:{marginTop:16,color:C.muted,fontSize:11}},`${lenders.length} programs · ${lenders.filter(l=>l.base_rate).length} with rates · ${lenders.filter(l=>l.base_rate&&!isStale(l.rate_updated)).length} rates current`));
 }
 
 // ─── APP ──────────────────────────────────────────────────────────────────────
 function App(){
-  const [page,setPage]=useState("intake");
-  const [inp,setInp]=useState(DEFAULT);
-  const [results,setResults]=useState(null);
-  const [compareSet,setCompareSet]=useState([]);
+  const[page,setPage]=useState("intake");
+  const[inp,setInp]=useState(DEFAULT);
+  const[results,setResults]=useState(null);
+  const[cs,setCs]=useState([]);
+  const[lenders,setLenders]=useState(FALLBACK.map((l,i)=>normLender({...l,id:i})));
+  const[src,setSrc]=useState("fallback");
+  const[fetchedAt,setFetchedAt]=useState(null);
+  const[loading,setLoading]=useState(false);
+
+  const fetchSheet=useCallback(async()=>{
+    setLoading(true);
+    try{
+      const r=await fetch(SHEET_URL);
+      if(!r.ok)throw new Error(`HTTP ${r.status}`);
+      const txt=await r.text();
+      const rows=parseCSV(txt);
+      const parsed=rows.filter(r=>r["lender name"]||r["lender"]).map((r,i)=>normLender(csvToLender(r,i)));
+      if(parsed.length===0)throw new Error("No rows");
+      setLenders(parsed);setSrc("live");setFetchedAt(new Date().toLocaleTimeString());
+    }catch(e){setSrc("fallback");}
+    finally{setLoading(false);}
+  },[]);
+
+  useEffect(()=>{fetchSheet();},[]);
 
   const run=()=>{
     const d=derived(inp);
-    const enriched={...inp,ltv_percent:d._ltv?parseFloat(d._ltv):null,dscr:inp.dscr||(d._dscr?parseFloat(d._dscr):null)};
-    const res=LENDERS.map(l=>{ const m=runMatch(enriched,l); const sc=m.status!=="no_match"?scoreMatch(enriched,l,m):null; return {lender:l,match:m,score:sc}; });
-    setResults(res); setPage("results");
+    const e={...inp,ltv_percent:d._ltv?parseFloat(d._ltv):null,dscr:inp.dscr||(d._dscr?parseFloat(d._dscr):null)};
+    const res=lenders.map(l=>{const m=runMatch(e,l);const sc=m.status!=="no_match"?scoreMatch(e,l,m):null;return{lender:l,match:m,score:sc};});
+    setResults(res);setPage("results");
   };
 
-  const navBtn=(id,lbl)=>React.createElement("button",{style:{background:page===id?"#1e3a5f":"transparent",color:page===id?C.accL:C.muted,border:"none",cursor:"pointer",padding:"0 16px",height:52,fontSize:11,fontFamily:"inherit",letterSpacing:"0.08em",textTransform:"uppercase",borderBottom:page===id?`2px solid ${C.accL}`:"2px solid transparent"},onClick:()=>setPage(id)},lbl);
+  const nb=(id,lbl)=>React.createElement("button",{style:{background:page===id?"#1e3a5f":"transparent",color:page===id?C.accL:C.muted,border:"none",cursor:"pointer",padding:"0 16px",height:52,fontSize:11,fontFamily:"inherit",letterSpacing:"0.08em",textTransform:"uppercase",borderBottom:page===id?`2px solid ${C.accL}`:"2px solid transparent"},onClick:()=>setPage(id)},lbl);
 
   return React.createElement("div",{style:{background:C.bg,minHeight:"100vh",fontFamily:"'IBM Plex Mono','Courier New',monospace",color:C.txt,fontSize:13}},
     React.createElement("div",{style:{background:C.surf,borderBottom:`1px solid ${C.bord}`,padding:"0 24px",display:"flex",alignItems:"center",justifyContent:"space-between",height:52,position:"sticky",top:0,zIndex:100}},
-      React.createElement("div",{style:{fontSize:13,fontWeight:700,letterSpacing:"0.12em",color:C.accL,textTransform:"uppercase"}},"DSCR \u00b7 Match Engine"),
+      React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10}},
+        React.createElement("div",{style:{fontSize:13,fontWeight:700,letterSpacing:"0.12em",color:C.accL,textTransform:"uppercase"}},"DSCR · Match Engine"),
+        loading&&React.createElement("div",{className:"pulse",style:{width:6,height:6,borderRadius:"50%",background:C.ora,marginLeft:4}}),
+        !loading&&src==="live"&&React.createElement("div",{title:`Live · fetched ${fetchedAt}`,style:{width:6,height:6,borderRadius:"50%",background:C.grn,marginLeft:4}}),
+        !loading&&src==="fallback"&&React.createElement("div",{title:"Fallback data",style:{width:6,height:6,borderRadius:"50%",background:C.ora,marginLeft:4}})),
       React.createElement("nav",{style:{display:"flex"}},
-        navBtn("intake","Intake"),
-        navBtn("results",results?`Results (${results.filter(r=>r.match.status==="match").length} matched)`:"Results"),
-        navBtn("compare","Compare"),
-        navBtn("admin","Lender Matrix"))),
+        nb("intake","Intake"),
+        nb("results",results?`Results (${results.filter(r=>r.match.status==="match").length} matched)`:"Results"),
+        nb("compare","Compare"),
+        nb("admin","Lender Matrix"))),
     page==="intake"&&React.createElement(IntakePage,{inp,set:setInp,onRun:run}),
-    page==="results"&&results&&React.createElement(ResultsPage,{results,onCompare:(sel)=>{setCompareSet(sel);setPage("compare");}}),
+    page==="results"&&results&&React.createElement(ResultsPage,{results,onCompare:(sel)=>{setCs(sel);setPage("compare");},dataSource:src}),
     page==="results"&&!results&&React.createElement("div",{style:{padding:24,textAlign:"center",paddingTop:60,color:C.muted}},
       React.createElement("div",{style:{fontSize:14,marginBottom:12}},"No results yet."),
       React.createElement("button",{style:{background:C.acc,color:"#fff",border:"none",borderRadius:4,padding:"9px 20px",fontSize:11,fontFamily:"inherit",cursor:"pointer"},onClick:()=>setPage("intake")},"← Go to Intake")),
-    page==="compare"&&React.createElement(ComparePage,{cs:compareSet}),
-    page==="admin"&&React.createElement(AdminPage,null));
+    page==="compare"&&React.createElement(ComparePage,{cs}),
+    page==="admin"&&React.createElement(AdminPage,{lenders,dataSource:src,fetchedAt,onRefresh:fetchSheet,loading}));
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
