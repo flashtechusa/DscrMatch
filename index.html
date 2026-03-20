@@ -112,32 +112,59 @@ function csvToClient(row) {
   const g = keys => { for(const k of keys){ const m=Object.keys(row).find(h=>h.toLowerCase().includes(k)); if(m&&row[m]!=="") return row[m]; } return ""; };
   const num = keys => { const v=g(keys); return v ? v : ""; };
   const bool = keys => { const v=g(keys); return ["y","yes","true","1"].includes((v||"").toLowerCase()); };
+
+  // Down payment: handle both 0.25 (percentage format) and 25 (plain number)
+  const rawDown = g(["down payment"]);
+  let downPct = "";
+  if(rawDown !== "") {
+    const n = parseFloat(rawDown);
+    if(!isNaN(n)) downPct = n < 1 ? (n * 100).toString() : n.toString();
+  }
+
+  // Purchase price
+  const purchasePrice = parseFloat(g(["purchase price"])) || 0;
+
+  // Loan amount: try reading from sheet first, then calculate from price + down
+  const rawLoan = g(["loan amount"]);
+  let loanAmt = "";
+  if(rawLoan !== "") {
+    // strip any commas or $ signs the CSV might include
+    const cleaned = rawLoan.replace(/[$,]/g, "");
+    const n = parseFloat(cleaned);
+    if(!isNaN(n) && n > 1000) loanAmt = n.toFixed(0);
+  }
+  // fallback: calculate from purchase price + down payment
+  if(loanAmt === "" && purchasePrice > 0 && downPct !== "") {
+    const pct = parseFloat(downPct);
+    if(!isNaN(pct)) loanAmt = (purchasePrice * (1 - pct/100)).toFixed(0);
+  }
+
   return {
-    borrower_name:        g(["client name","borrower name","name"]),
-    fico_score:           num(["fico"]),
-    vesting_type:         (g(["vesting type","vesting"])||"individual").toLowerCase(),
-    foreign_national:     bool(["foreign national"]),
-    entity_vesting_required: bool(["entity vesting"]),
-    transaction_type:     (g(["transaction type","transaction"])||"purchase").toLowerCase().replace(/\s+/g,"_"),
-    purchase_price:       num(["purchase price"]),
-    down_payment:         num(["down payment"]),
-    requested_loan_amount: num(["loan amount"]),
-    monthly_rent:         num(["monthly rent","rent"]),
-    annual_taxes:         num(["annual taxes","taxes"]),
-    annual_insurance:     num(["annual insurance","insurance"]),
-    state:                g(["state"]),
-    property_type:        (g(["property type"])||"sfr").toLowerCase().replace(/\s+/g,"_").replace(/\//g,"_"),
-    occupancy_type:       (g(["occupancy"])||"investor").toLowerCase().replace(/\s+/g,"_"),
-    short_term_rental:    bool(["short term rental","str"]),
-    interest_only_requested: bool(["interest only"]),
-    appraised_value:      num(["appraised value","appraisal"]),
-    prepay_preference:    (g(["prepay preference","prepay"])||"does_not_matter").toLowerCase().replace(/\s+/g,"_"),
-    notes:                g(["notes"]),
-    // keep these blank — not in client sheet
-    monthly_income: "",
-    monthly_debts: "",
-    liquidity_available: "",
-    reserves_available: "",
+    borrower_name:           g(["client name","borrower name","name"]),
+    fico_score:               num(["fico"]),
+    vesting_type:             (g(["vesting type","vesting"])||"individual").toLowerCase(),
+    foreign_national:         bool(["foreign national"]),
+    entity_vesting_required:  bool(["entity vesting"]),
+    transaction_type:         (g(["transaction type","transaction"])||"purchase").toLowerCase().replace(/\s+/g,"_"),
+    purchase_price:           purchasePrice > 0 ? purchasePrice.toString() : "",
+    down_payment:             downPct,
+    requested_loan_amount:    loanAmt,
+    monthly_rent:             num(["monthly rent","rent"]),
+    annual_taxes:             num(["annual taxes","taxes"]),
+    annual_insurance:         num(["annual insurance","insurance"]),
+    state:                    g(["state"]),
+    property_type:            (g(["property type"])||"sfr").toLowerCase().replace(/\s+/g,"_").replace(/\//g,"_"),
+    occupancy_type:           (g(["occupancy"])||"investor").toLowerCase().replace(/\s+/g,"_"),
+    short_term_rental:        bool(["short term rental","str"]),
+    interest_only_requested:  bool(["interest only"]),
+    appraised_value:          num(["appraised value","appraisal"]),
+    prepay_preference:        (g(["prepay preference","prepay"])||"does_not_matter").toLowerCase().replace(/\s+/g,"_"),
+    notes:                    g(["notes"]),
+    // optional fields — populate if present in sheet, blank if not
+    monthly_income:           num(["monthly income","income"]),
+    monthly_debts:            num(["monthly debts","debts"]),
+    liquidity_available:      num(["liquidity"]),
+    reserves_available:       num(["reserves"]),
     dscr: "",
   };
 }
